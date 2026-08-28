@@ -6,6 +6,7 @@ type Variant = "primary" | "secondary" | "ghost";
 type ButtonProps = {
   variant?: Variant;
   loading?: boolean;
+  fullWidth?: boolean;
   children: ReactNode;
 } & ButtonHTMLAttributes<HTMLButtonElement>;
 
@@ -18,6 +19,7 @@ const variants: Record<Variant, string> = {
 export function Button({
   variant = "primary",
   loading = false,
+  fullWidth = false,
   disabled,
   className,
   children,
@@ -33,7 +35,8 @@ export function Button({
       aria-busy={loading || undefined}
       aria-disabled={isDisabled || undefined}
       className={cn(
-        "inline-flex items-center justify-center rounded-md px-space-4 py-space-2 text-body font-semibold",
+        "inline-flex w-fit shrink-0 items-center justify-center rounded-md px-space-4 py-space-2 text-body font-semibold",
+        fullWidth && "w-full",
         variants[variant],
         isDisabled && "opacity-40",
         className,

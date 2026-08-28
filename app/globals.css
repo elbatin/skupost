@@ -23,6 +23,8 @@
   --border-subtle: color-mix(in srgb, var(--ink) 12%, transparent);
 
   --shadow-lift: 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent);
+
+  --measure: 68ch;
 }
 
 @theme inline {
@@ -65,6 +67,8 @@
   --radius-md: 0.5rem;
 
   --shadow-lift: 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent);
+
+  --max-width-measure: var(--measure);
 }
 
 /* --signal: only the primary Button. --alert: only Input error and ErrorState title. */

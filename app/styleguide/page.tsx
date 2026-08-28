@@ -31,7 +31,7 @@ export default function StyleguidePage() {
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-space-8 px-space-6 py-space-8">
       <header className="flex flex-col gap-space-3">
         <h1 className="font-heading text-h1 font-bold">Styleguide</h1>
-        <p className="text-body">
+        <p className="max-w-measure text-body">
           Developer reference. One primary button per screen. Signal is only for
           that button. Alert is only for input errors and error titles.
         </p>
@@ -64,7 +64,10 @@ export default function StyleguidePage() {
         <p className="font-heading text-h1 font-bold">Heading one</p>
         <p className="font-heading text-h2 font-semibold">Heading two</p>
         <p className="font-heading text-h3 font-semibold">Heading three</p>
-        <p className="text-body">Body copy for reading.</p>
+        <p className="max-w-measure text-body">
+          Body copy for reading. A measure of 68 characters keeps a line from
+          stretching across the full page so the eye can find the next line.
+        </p>
         <p className="text-small">Small helper and error copy.</p>
         <p className="font-mono text-mono-label uppercase tracking-[0.06em]">
           SKU-1048
@@ -133,7 +136,9 @@ export default function StyleguidePage() {
             Generating…
           </Button>
         </div>
-        <p className="text-small">After a run finishes, the result says Generated.</p>
+        <p className="max-w-measure text-small">
+          After a run finishes, the result says Generated.
+        </p>
       </section>
 
       <section className="flex flex-col gap-space-4">
