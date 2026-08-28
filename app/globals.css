@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #0e1116;
+  --paper: #f7f6f2;
+  --signal: #2f4bff;
+  --kraft: #c8b79a;
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-signal: var(--signal);
+  --color-kraft: var(--kraft);
+  --font-heading: var(--font-display);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-ibm-plex-mono);
+}
+
+/* --signal is only for a single primary clickable action per screen (P1). */
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+}
