@@ -5,6 +5,24 @@
   --paper: #f7f6f2;
   --signal: #2f4bff;
   --kraft: #c8b79a;
+  --alert: #a32b22;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 2.5rem;
+  --space-8: 3rem;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+
+  --border-width: 1px;
+  --border-subtle: color-mix(in srgb, var(--ink) 12%, transparent);
+
+  --shadow-lift: 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
 @theme inline {
@@ -12,14 +30,76 @@
   --color-paper: var(--paper);
   --color-signal: var(--signal);
   --color-kraft: var(--kraft);
+  --color-alert: var(--alert);
+  --color-border-subtle: var(--border-subtle);
+
   --font-heading: var(--font-display);
   --font-sans: var(--font-body);
   --font-mono: var(--font-ibm-plex-mono);
+
+  --text-display: 2.5rem;
+  --text-display--line-height: 1.15;
+  --text-h1: 2rem;
+  --text-h1--line-height: 1.2;
+  --text-h2: 1.5rem;
+  --text-h2--line-height: 1.25;
+  --text-h3: 1.25rem;
+  --text-h3--line-height: 1.3;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.45;
+  --text-mono-label: 0.75rem;
+  --text-mono-label--line-height: 1.35;
+
+  --spacing-space-1: var(--space-1);
+  --spacing-space-2: var(--space-2);
+  --spacing-space-3: var(--space-3);
+  --spacing-space-4: var(--space-4);
+  --spacing-space-5: var(--space-5);
+  --spacing-space-6: var(--space-6);
+  --spacing-space-7: var(--space-7);
+  --spacing-space-8: var(--space-8);
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+
+  --shadow-lift: 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
-/* --signal is only for a single primary clickable action per screen (P1). */
+/* --signal: only the primary Button. --alert: only Input error and ErrorState title. */
 
 body {
   background: var(--paper);
   color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.label-card {
+  --label-notch: var(--space-2);
+  background: color-mix(in srgb, var(--kraft) 18%, var(--paper));
+  color: var(--ink);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  box-shadow: var(--shadow-lift);
+  padding-top: var(--label-notch);
+  -webkit-mask-image: radial-gradient(
+    circle at var(--label-notch) var(--label-notch),
+    transparent var(--label-notch),
+    #000 calc(var(--label-notch) + 0.5px)
+  );
+  mask-image: radial-gradient(
+    circle at var(--label-notch) var(--label-notch),
+    transparent var(--label-notch),
+    #000 calc(var(--label-notch) + 0.5px)
+  );
+  -webkit-mask-size: calc(var(--label-notch) * 2) 100%;
+  mask-size: calc(var(--label-notch) * 2) 100%;
+  -webkit-mask-position: 0 calc(var(--label-notch) * -1);
+  mask-position: 0 calc(var(--label-notch) * -1);
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
 }
