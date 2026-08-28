@@ -15,6 +15,7 @@ export type ExtractErrorCode =
   | "too_large"
   | "unsupported_type"
   | "fetch_failed"
+  | "blocked_by_site"
   | "no_title"
   | "rate_limited";
 
@@ -29,9 +30,11 @@ export const EXTRACT_MESSAGES: Record<ExtractErrorCode, string> = {
     "The product page took too long to respond. Check the link and try Generate again, or enter the details by hand.",
   too_large: "This page is too large to read. Enter the product details by hand.",
   unsupported_type:
-    "This link is not a web page. Paste a product page URL, not a file or image.",
+    "This link did not return a web page. Paste a product listing URL, not a homepage, file, or image.",
   fetch_failed:
     "The product page could not be reached. Check the link and try Generate again, or enter the details by hand.",
+  blocked_by_site:
+    "This shop blocked automated reads. Paste a product page from a shop that allows it, or enter the details by hand.",
   no_title:
     "No product name was found on that page. Enter the name and other details by hand.",
   rate_limited:
@@ -46,6 +49,7 @@ export const EXTRACT_STATUS: Record<ExtractErrorCode, number> = {
   too_large: 400,
   unsupported_type: 400,
   fetch_failed: 502,
+  blocked_by_site: 403,
   no_title: 422,
   rate_limited: 429,
 };

@@ -80,11 +80,16 @@ function parseJsonLd(document: Document): Partial<ProductDraft> {
 }
 
 function meta(document: Document, attr: "property" | "name", key: string): string | null {
-  const el =
-    document.querySelector(`meta[${attr}="${key}"]`) ??
-    document.querySelector(`meta[${attr}="${key.toLowerCase()}"]`);
-  const content = el?.getAttribute("content")?.trim();
-  return content || null;
+  const nodes = document.querySelectorAll("meta");
+  for (const node of nodes) {
+    const name = (node.getAttribute(attr) ?? node.getAttribute("property") ?? node.getAttribute("name") ?? "")
+      .trim()
+      .toLowerCase();
+    if (name !== key.toLowerCase()) continue;
+    const content = node.getAttribute("content")?.trim();
+    if (content) return content;
+  }
+  return null;
 }
 
 function parseOpenGraph(document: Document, pageUrl: URL): Partial<ProductDraft> {
@@ -99,7 +104,9 @@ function parseOpenGraph(document: Document, pageUrl: URL): Partial<ProductDraft>
 }
 
 function parseHtmlFallback(document: Document): Partial<ProductDraft> {
-  const title = document.querySelector("title")?.textContent?.trim();
+  const title =
+    document.querySelector("title")?.textContent?.trim() ||
+    document.querySelector("h1")?.textContent?.trim();
   return {
     title: title || undefined,
     description: meta(document, "name", "description") ?? undefined,

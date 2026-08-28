@@ -4,6 +4,10 @@ import { ExtractError, type ProductDraft } from "@/lib/extract/types";
 
 export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
   const { html, finalUrl } = await fetchHtml(rawUrl);
+  const wall = /javascript is disabled|enable javascript|captcha|robot check/i.test(html);
+  if (wall && html.length < 20_000) {
+    throw new ExtractError("blocked_by_site");
+  }
   const parsed = parseProductHtml(html, finalUrl);
   const title = parsed.title?.trim();
   if (!title) throw new ExtractError("no_title");

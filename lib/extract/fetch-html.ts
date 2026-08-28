@@ -9,8 +9,9 @@ import {
 
 const MAX_BYTES = 2_097_152;
 const TIMEOUT_MS = 8_000;
-const MAX_REDIRECTS = 3;
-const USER_AGENT = "Mozilla/5.0 (compatible; Skupost/1.0; +https://skupost.vercel.app)";
+const MAX_REDIRECTS = 5;
+const USER_AGENT =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 const agent = new Agent({
   connect: {
@@ -34,14 +35,23 @@ const agent = new Agent({
   },
 });
 
-function contentTypeIsHtml(value: string | null): boolean {
-  if (!value) return false;
-  const type = value.toLowerCase().split(";")[0]?.trim();
-  return type === "text/html" || type === "application/xhtml+xml";
+function looksLikeHtml(bytes: Uint8Array): boolean {
+  const head = new TextDecoder("utf-8").decode(bytes.slice(0, 512)).trimStart().toLowerCase();
+  return head.startsWith("<!doctype html") || head.startsWith("<html") || head.includes("<html");
 }
 
-async function readLimitedBody(response: Response): Promise<string> {
-  if (!response.body) return "";
+function contentTypeAllowsHtml(value: string | null, body: Uint8Array): boolean {
+  if (!value) return looksLikeHtml(body);
+  const type = value.toLowerCase().split(";")[0]?.trim();
+  if (type === "text/html" || type === "application/xhtml+xml") return true;
+  if (type === "application/octet-stream" || type === "text/plain" || type === "application/x-gzip") {
+    return looksLikeHtml(body);
+  }
+  return false;
+}
+
+async function readLimitedBody(response: Response): Promise<Uint8Array> {
+  if (!response.body) return new Uint8Array();
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -55,7 +65,7 @@ async function readLimitedBody(response: Response): Promise<string> {
     }
     chunks.push(value);
   }
-  return new TextDecoder("utf-8").decode(Buffer.concat(chunks));
+  return Buffer.concat(chunks);
 }
 
 export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUrl: URL }> {
@@ -72,7 +82,19 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
         redirect: "manual",
         headers: {
           "user-agent": USER_AGENT,
-          accept: "text/html,application/xhtml+xml;q=0.9",
+          accept:
+            "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+          "accept-language": "en-US,en;q=0.9",
+          "accept-encoding": "gzip, deflate, br",
+          "cache-control": "no-cache",
+          "upgrade-insecure-requests": "1",
+          "sec-fetch-dest": "document",
+          "sec-fetch-mode": "navigate",
+          "sec-fetch-site": "none",
+          "sec-fetch-user": "?1",
+          "sec-ch-ua": '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
+          "sec-ch-ua-mobile": "?0",
+          "sec-ch-ua-platform": '"macOS"',
         },
         signal: deadline,
         dispatcher: agent,
@@ -80,6 +102,8 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
     } catch (error) {
       if (error instanceof ExtractError) throw error;
       if (deadline.aborted) throw new ExtractError("timeout");
+      const message = error instanceof Error ? `${error.message} ${String(error.cause ?? "")}` : "";
+      if (/timeout|aborted/i.test(message)) throw new ExtractError("timeout");
       throw new ExtractError("fetch_failed");
     }
 
@@ -92,13 +116,17 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
       continue;
     }
 
+    if (response.status === 403 || response.status === 401 || response.status === 429) {
+      throw new ExtractError("blocked_by_site");
+    }
     if (!response.ok) throw new ExtractError("fetch_failed");
-    if (!contentTypeIsHtml(response.headers.get("content-type"))) {
+
+    const body = await readLimitedBody(response);
+    if (!contentTypeAllowsHtml(response.headers.get("content-type"), body)) {
       throw new ExtractError("unsupported_type");
     }
 
-    const html = await readLimitedBody(response);
-    return { html, finalUrl: current };
+    return { html: new TextDecoder("utf-8").decode(body), finalUrl: current };
   }
 
   throw new ExtractError("too_many_redirects");
