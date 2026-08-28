@@ -1,11 +1,13 @@
+import { GenerateForm } from "@/app/generate/GenerateForm";
+
 export default function GeneratePage() {
   return (
-    <main className="flex flex-1 flex-col px-6 py-16">
-      <h1 className="font-heading text-3xl font-bold">Generate</h1>
-      <p className="mt-3 max-w-md text-base font-normal">
-        Paste a product link or enter details by hand. This page is a
-        placeholder until generation is built.
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-space-6 px-space-6 py-space-8">
+      <h1 className="font-heading text-h1 font-bold">Generate</h1>
+      <p className="max-w-measure text-body">
+        Paste a product link to fill the details, or enter them by hand.
       </p>
+      <GenerateForm />
     </main>
   );
 }

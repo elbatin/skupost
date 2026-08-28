@@ -1,0 +1,26 @@
+import { fetchHtml } from "@/lib/extract/fetch-html";
+import { parseProductHtml } from "@/lib/extract/parse";
+import { ExtractError, type ProductDraft } from "@/lib/extract/types";
+
+export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
+  const { html, finalUrl } = await fetchHtml(rawUrl);
+  const parsed = parseProductHtml(html, finalUrl);
+  const title = parsed.title?.trim();
+  if (!title) throw new ExtractError("no_title");
+  return {
+    title,
+    description: parsed.description?.trim() || null,
+    price: parsed.price?.trim() || null,
+    currency: parsed.currency?.trim() || null,
+    image_url: parsed.image_url?.trim() || null,
+    brand: parsed.brand?.trim() || null,
+  };
+}
+
+export {
+  EXTRACT_MESSAGES,
+  EXTRACT_STATUS,
+  ExtractError,
+  type ExtractErrorCode,
+  type ProductDraft,
+} from "@/lib/extract/types";
