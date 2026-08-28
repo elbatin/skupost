@@ -36,18 +36,27 @@ const agent = new Agent({
 });
 
 function looksLikeHtml(bytes: Uint8Array): boolean {
-  const head = new TextDecoder("utf-8").decode(bytes.slice(0, 512)).trimStart().toLowerCase();
-  return head.startsWith("<!doctype html") || head.startsWith("<html") || head.includes("<html");
+  const head = new TextDecoder("utf-8").decode(bytes.slice(0, 1024)).trimStart().toLowerCase();
+  return head.includes("<!doctype html") || head.includes("<html");
 }
 
-function contentTypeAllowsHtml(value: string | null, body: Uint8Array): boolean {
-  if (!value) return looksLikeHtml(body);
-  const type = value.toLowerCase().split(";")[0]?.trim();
-  if (type === "text/html" || type === "application/xhtml+xml") return true;
-  if (type === "application/octet-stream" || type === "text/plain" || type === "application/x-gzip") {
-    return looksLikeHtml(body);
-  }
-  return false;
+function mediaType(value: string | null): string {
+  return (value ?? "").toLowerCase().split(";")[0]?.trim() ?? "";
+}
+
+function isRejectedMediaType(type: string): boolean {
+  return (
+    type.startsWith("image/") ||
+    type.startsWith("video/") ||
+    type.startsWith("audio/") ||
+    type === "application/pdf" ||
+    type === "application/zip" ||
+    type === "application/json"
+  );
+}
+
+function maySniffHtml(type: string): boolean {
+  return type === "" || type === "application/octet-stream" || type === "binary/octet-stream";
 }
 
 async function readLimitedBody(response: Response): Promise<Uint8Array> {
@@ -121,12 +130,19 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
     }
     if (!response.ok) throw new ExtractError("fetch_failed");
 
-    const body = await readLimitedBody(response);
-    if (!contentTypeAllowsHtml(response.headers.get("content-type"), body)) {
+    const type = mediaType(response.headers.get("content-type"));
+    if (isRejectedMediaType(type)) {
       throw new ExtractError("unsupported_type");
     }
 
-    return { html: new TextDecoder("utf-8").decode(body), finalUrl: current };
+    const body = await readLimitedBody(response);
+    if (type === "text/html" || type === "application/xhtml+xml") {
+      return { html: new TextDecoder("utf-8").decode(body), finalUrl: current };
+    }
+    if (maySniffHtml(type) && looksLikeHtml(body)) {
+      return { html: new TextDecoder("utf-8").decode(body), finalUrl: current };
+    }
+    throw new ExtractError("unsupported_type");
   }
 
   throw new ExtractError("too_many_redirects");
