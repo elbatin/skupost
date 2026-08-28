@@ -75,11 +75,8 @@ export async function assertPublicHostname(hostname: string): Promise<void> {
   try {
     const records = await dns.lookup(hostname, { all: true, verbatim: true });
     if (records.length === 0) throw new ExtractError("blocked_address");
-    for (const record of records) {
-      if (isBlockedAddress(record.address)) {
-        throw new ExtractError("blocked_address");
-      }
-    }
+    const hasPublic = records.some((record) => !isBlockedAddress(record.address));
+    if (!hasPublic) throw new ExtractError("blocked_address");
   } catch (error) {
     if (error instanceof ExtractError) throw error;
     throw new ExtractError("blocked_address");

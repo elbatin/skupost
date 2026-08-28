@@ -56,8 +56,10 @@ function fromProduct(node: { [key: string]: JsonValue }): Partial<ProductDraft> 
 
 function parseJsonLd(document: Document): Partial<ProductDraft> {
   const merged: Partial<ProductDraft> = {};
-  const scripts = document.querySelectorAll('script[type="application/ld+json"]');
+  const scripts = document.querySelectorAll("script[type]");
   for (const script of scripts) {
+    const type = script.getAttribute("type")?.toLowerCase() ?? "";
+    if (!type.includes("ld+json")) continue;
     const text = script.textContent;
     if (!text) continue;
     let parsed: JsonValue;
@@ -78,7 +80,9 @@ function parseJsonLd(document: Document): Partial<ProductDraft> {
 }
 
 function meta(document: Document, attr: "property" | "name", key: string): string | null {
-  const el = document.querySelector(`meta[${attr}="${key}"]`);
+  const el =
+    document.querySelector(`meta[${attr}="${key}"]`) ??
+    document.querySelector(`meta[${attr}="${key.toLowerCase()}"]`);
   const content = el?.getAttribute("content")?.trim();
   return content || null;
 }
