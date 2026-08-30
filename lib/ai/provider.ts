@@ -1,7 +1,7 @@
-import { aiEnv } from "@/lib/env";
+import { aiEnv } from "@/lib/ai/env";
 import { ProviderError, type CompletionResult, type ProviderId } from "@/lib/ai/types";
 
-const ATTEMPT_TIMEOUT_MS = 10_000;
+const DEFAULT_ATTEMPT_TIMEOUT_MS = 10_000;
 
 type Slot = {
   id: ProviderId;
@@ -24,31 +24,20 @@ function chatCompletionsUrl(base: string): string {
 
 function slots(): Slot[] {
   const list: Slot[] = [];
-  if (aiEnv.grokBaseUrl && aiEnv.proxyApiKey) {
+  if (aiEnv.proxyApiKey) {
     list.push({
       id: "grok-4.6-high",
       model: "grok-4.6-high",
-      url: chatCompletionsUrl(aiEnv.grokBaseUrl),
+      url: chatCompletionsUrl(aiEnv.grokBaseUrl ?? "https://grok.claude.gg/v1"),
       apiKey: aiEnv.proxyApiKey,
       auth: "bearer",
     });
-  }
-  if (aiEnv.claudeProxyBaseUrl && aiEnv.proxyApiKey) {
     list.push({
       id: "sonnet-4-6",
       model: "sonnet-4-6",
-      url: chatCompletionsUrl(aiEnv.claudeProxyBaseUrl),
+      url: chatCompletionsUrl(aiEnv.claudeProxyBaseUrl ?? "https://app.claude.gg"),
       apiKey: aiEnv.proxyApiKey,
       auth: "x-api-key",
-    });
-  }
-  if (aiEnv.aiBaseUrl && aiEnv.aiApiKey && aiEnv.aiModel) {
-    list.push({
-      id: "gpt-5-nano",
-      model: aiEnv.aiModel,
-      url: chatCompletionsUrl(aiEnv.aiBaseUrl),
-      apiKey: aiEnv.aiApiKey,
-      auth: "bearer",
     });
   }
   return list;
@@ -115,7 +104,7 @@ function readUsage(payload: unknown): { inputTokens: number | null; outputTokens
 
 async function callSlot(
   slot: Slot,
-  input: { system: string; user: string; maxOutputTokens: number },
+  input: { system: string; user: string; maxOutputTokens: number; attemptTimeoutMs: number },
 ): Promise<{ text: string; inputTokens: number | null; outputTokens: number | null } | "timeout" | "fail"> {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (slot.auth === "x-api-key") headers["x-api-key"] = slot.apiKey;
@@ -136,16 +125,29 @@ async function callSlot(
       method: "POST",
       headers,
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
+      signal: AbortSignal.timeout(input.attemptTimeoutMs),
     });
-    if (!response.ok) return "fail";
+    if (!response.ok) {
+      console.info(
+        JSON.stringify({
+          provider: slot.id,
+          http_status: response.status,
+          outcome: "fail",
+        }),
+      );
+      return "fail";
+    }
     const payload: unknown = await response.json();
     const text = readContent(payload);
     if (!text) return "fail";
     return { text, ...readUsage(payload) };
   } catch (error) {
     const name = error instanceof Error ? error.name : "";
-    if (name === "TimeoutError" || name === "AbortError") return "timeout";
+    if (name === "TimeoutError" || name === "AbortError") {
+      console.info(JSON.stringify({ provider: slot.id, outcome: "timeout" }));
+      return "timeout";
+    }
+    console.info(JSON.stringify({ provider: slot.id, outcome: "fail", error: name }));
     return "fail";
   }
 }
@@ -154,16 +156,18 @@ export async function complete(input: {
   system: string;
   user: string;
   maxOutputTokens: number;
+  attemptTimeoutMs?: number;
 }): Promise<CompletionResult> {
   const chain = slots();
   if (chain.length === 0) throw new ProviderError("not_configured");
 
   const timed_out: ProviderId[] = [];
   let attempts = 0;
+  const attemptTimeoutMs = input.attemptTimeoutMs ?? DEFAULT_ATTEMPT_TIMEOUT_MS;
 
   for (const slot of chain) {
     attempts += 1;
-    const result = await callSlot(slot, input);
+    const result = await callSlot(slot, { ...input, attemptTimeoutMs });
     if (result === "timeout") {
       timed_out.push(slot.id);
       continue;
@@ -173,7 +177,7 @@ export async function complete(input: {
       ...result,
       provider: slot.id,
       model: slot.model,
-      attempts: attempts as 1 | 2 | 3,
+      attempts: attempts as 1 | 2,
       timed_out,
     };
   }
@@ -182,15 +186,9 @@ export async function complete(input: {
 }
 
 export function estimateCostUsd(
-  provider: ProviderId,
-  inputTokens: number | null,
-  outputTokens: number | null,
-): string | number {
-  if (provider === "grok-4.6-high" || provider === "sonnet-4-6") {
-    return "unknown (third-party proxy)";
-  }
-  if (inputTokens == null || outputTokens == null) return "estimate";
-  const inputUsd = (inputTokens / 1_000_000) * 0.05;
-  const outputUsd = (outputTokens / 1_000_000) * 0.4;
-  return Number((inputUsd + outputUsd).toFixed(6));
+  _provider: ProviderId,
+  _inputTokens: number | null,
+  _outputTokens: number | null,
+): string {
+  return "unknown (third-party proxy)";
 }

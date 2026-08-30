@@ -1,41 +1,85 @@
 import { complete, estimateCostUsd } from "@/lib/ai/provider";
-import { ProviderError, type CompletionResult } from "@/lib/ai/types";
+import { STAGE_A_SYSTEM, stageAUser, stageBSystem, stageBUser } from "@/lib/ai/prompts";
+import { generationOutputSchema, stageASchema, type GenerationOutput, type StageAResult } from "@/lib/ai/schema";
+import { GenerateError, ProviderError, type BrandTone } from "@/lib/ai/types";
+import type { ProductDraft } from "@/lib/extract/types";
 
-const RUN_TIMEOUT_MS = 60_000;
+const RUN_TIMEOUT_MS = 55_000;
+const STAGE_A_MAX = 600;
+const STAGE_B_MAX = 3500;
+const STAGE_A_ATTEMPT_MS = 10_000;
+const STAGE_B_ATTEMPT_MS = 15_000;
 
-export async function runCompletion(input: {
-  stage: "A" | "B";
-  system: string;
-  user: string;
-  maxOutputTokens: number;
-}): Promise<CompletionResult> {
-  const result = await complete({
-    system: input.system,
-    user: input.user,
-    maxOutputTokens: input.maxOutputTokens,
-  });
-
-  console.info(
-    JSON.stringify({
-      stage: input.stage,
-      provider: result.provider,
-      model: result.model,
-      input_tokens: result.inputTokens,
-      output_tokens: result.outputTokens,
-      estimated_cost_usd: estimateCostUsd(
-        result.provider,
-        result.inputTokens,
-        result.outputTokens,
-      ),
-      attempts: result.attempts,
-      timed_out: result.timed_out,
-    }),
-  );
-
-  return result;
+function parseJson(text: string): unknown {
+  return JSON.parse(text);
 }
 
-export async function withGenerationTimeout<T>(work: Promise<T>): Promise<T> {
+async function completeStage<T>(
+  stage: "A" | "B",
+  system: string,
+  user: string,
+  maxOutputTokens: number,
+  schema: { safeParse: (value: unknown) => { success: true; data: T } | { success: false } },
+): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const result = await complete({
+      system,
+      user,
+      maxOutputTokens,
+      attemptTimeoutMs: stage === "A" ? STAGE_A_ATTEMPT_MS : STAGE_B_ATTEMPT_MS,
+    });
+    console.info(
+      JSON.stringify({
+        stage,
+        provider: result.provider,
+        model: result.model,
+        input_tokens: result.inputTokens,
+        output_tokens: result.outputTokens,
+        estimated_cost_usd: estimateCostUsd(
+          result.provider,
+          result.inputTokens,
+          result.outputTokens,
+        ),
+        attempts: result.attempts,
+        timed_out: result.timed_out,
+      }),
+    );
+    try {
+      const parsed = parseJson(result.text);
+      const checked = schema.safeParse(parsed);
+      if (checked.success) return checked.data;
+      lastError = new GenerateError("invalid_output");
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof GenerateError
+    ? lastError
+    : new GenerateError("invalid_output");
+}
+
+export async function generatePosts(
+  product: ProductDraft,
+  tone: BrandTone,
+): Promise<GenerationOutput> {
+  const work = (async () => {
+    const stageA = await completeStage<StageAResult>(
+      "A",
+      STAGE_A_SYSTEM,
+      stageAUser(product),
+      STAGE_A_MAX,
+      stageASchema,
+    );
+    return completeStage<GenerationOutput>(
+      "B",
+      stageBSystem(tone),
+      stageBUser(product, stageA),
+      STAGE_B_MAX,
+      generationOutputSchema,
+    );
+  })();
+
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
