@@ -1,6 +1,6 @@
 import { generatePosts } from "@/lib/ai/generate";
-
-export const maxDuration = 60;
+import { allowGenerate, clientIp, generateLimitConfigured } from "@/lib/ai/rate-limit";
+import { persistGenerationIfSignedIn } from "@/lib/supabase/persist-generation";
 import {
   GENERATE_MESSAGES,
   GENERATE_STATUS,
@@ -9,6 +9,8 @@ import {
   type GenerateErrorCode,
 } from "@/lib/ai/types";
 import type { ProductDraft } from "@/lib/extract/types";
+
+export const maxDuration = 120;
 
 const TONES: BrandTone[] = ["direct", "playful", "premium"];
 
@@ -36,6 +38,10 @@ function asProduct(value: unknown): ProductDraft | null {
 }
 
 export async function POST(request: Request) {
+  if (!generateLimitConfigured()) return jsonError("not_configured");
+  const allowed = await allowGenerate(clientIp(request));
+  if (!allowed) return jsonError("rate_limited");
+
   let body: unknown;
   try {
     body = await request.json();
@@ -51,7 +57,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    const posts = await generatePosts(product, (tone as BrandTone) || "direct");
+    const resolvedTone = (tone as BrandTone) || "direct";
+    const posts = await generatePosts(product, resolvedTone);
+    await persistGenerationIfSignedIn({
+      product,
+      tone: resolvedTone,
+      posts,
+      model: "sonnet-4-6",
+    });
     return Response.json({ posts });
   } catch (error) {
     if (error instanceof GenerateError) return jsonError(error.code);
