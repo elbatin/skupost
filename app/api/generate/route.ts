@@ -1,10 +1,12 @@
 import { generatePosts } from "@/lib/ai/generate";
 import { allowGenerate, clientIp, generateLimitConfigured } from "@/lib/ai/rate-limit";
 import { persistGenerationIfSignedIn } from "@/lib/supabase/persist-generation";
+import { assertCanGenerate, bumpFreeGeneration } from "@/lib/billing/entitlement";
 import {
   GENERATE_MESSAGES,
   GENERATE_STATUS,
   GenerateError,
+  LIMIT_MESSAGES,
   type BrandTone,
   type GenerateErrorCode,
 } from "@/lib/ai/types";
@@ -42,6 +44,14 @@ export async function POST(request: Request) {
   const allowed = await allowGenerate(clientIp(request));
   if (!allowed) return jsonError("rate_limited");
 
+  const entitlement = await assertCanGenerate();
+  if (!entitlement.ok) {
+    return Response.json(
+      { error: { code: "limit_reached", message: LIMIT_MESSAGES[entitlement.kind] } },
+      { status: 403 },
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -65,6 +75,9 @@ export async function POST(request: Request) {
       posts,
       model: "sonnet-4-6",
     });
+    if (entitlement.userId && entitlement.plan === "free" && generationId) {
+      await bumpFreeGeneration(entitlement.userId);
+    }
     return Response.json({ posts, generationId });
   } catch (error) {
     if (error instanceof GenerateError) return jsonError(error.code);

@@ -9,7 +9,8 @@ export type GenerateErrorCode =
   | "provider_error"
   | "timeout"
   | "rate_limited"
-  | "not_configured";
+  | "not_configured"
+  | "limit_reached";
 
 export const GENERATE_MESSAGES: Record<GenerateErrorCode, string> = {
   missing_name: "Add a product name, then try Generate posts.",
@@ -22,6 +23,14 @@ export const GENERATE_MESSAGES: Record<GenerateErrorCode, string> = {
     "Too many Generate posts attempts from this network. Wait an hour, or enter less frequent runs.",
   not_configured:
     "Posts cannot be written until the shop is connected. Enter details and try again later.",
+  limit_reached: "You have used your 3 free generations. Open Pricing to subscribe.",
+};
+
+export const LIMIT_MESSAGES: Record<"free" | "starter" | "inactive", string> = {
+  free: "You have used your 3 free generations. Open Pricing to subscribe.",
+  starter:
+    "You have used this month’s 30 generations on Starter. Open Pricing for Pro, or wait until the next period.",
+  inactive: "This plan is not active. Open Pricing to subscribe again.",
 };
 
 export const GENERATE_STATUS: Record<GenerateErrorCode, number> = {
@@ -32,6 +41,7 @@ export const GENERATE_STATUS: Record<GenerateErrorCode, number> = {
   timeout: 504,
   rate_limited: 429,
   not_configured: 503,
+  limit_reached: 403,
 };
 
 export type CompletionResult = {
