@@ -6,7 +6,8 @@ function optional(value: string | undefined): string | undefined {
 export type PolarMode = "sandbox" | "production";
 
 export function polarMode(): PolarMode {
-  return process.env.POLAR_ENV?.trim() === "production" ? "production" : "sandbox";
+  const raw = process.env.POLAR_ENV?.trim().replace(/^['"]|['"]$/g, "").toLowerCase();
+  return raw === "production" ? "production" : "sandbox";
 }
 
 export const polarEnv = {
