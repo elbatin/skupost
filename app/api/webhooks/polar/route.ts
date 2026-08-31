@@ -1,6 +1,7 @@
 import { createHash, createHmac } from "node:crypto";
 import { validateEvent, WebhookVerificationError } from "@polar-sh/sdk/webhooks";
 import { handlePolarEvent } from "@/lib/polar/webhook-handler";
+import { Webhook } from "standardwebhooks";
 
 export async function POST(request: Request) {
   const secret =
@@ -12,16 +13,16 @@ export async function POST(request: Request) {
   const body = await request.text();
   const headers = Object.fromEntries(request.headers);
 
-  const webhookId = request.headers.get("webhook-id");
-  const webhookTimestamp = request.headers.get("webhook-timestamp");
-  const receivedSignatureHeader = request.headers.get("webhook-signature");
+  const webhookId = request.headers.get("webhook-id") ?? "";
+  const webhookTimestamp = request.headers.get("webhook-timestamp") ?? "";
+  const webhookSignature = request.headers.get("webhook-signature") ?? "";
   const signedContent = `${webhookId}.${webhookTimestamp}.${body}`;
   const computedSigA = createHmac("sha256", secret).update(signedContent).digest("base64");
   const computedSigB = createHmac("sha256", Buffer.from(secret.replace("whsec_", ""), "base64"))
     .update(signedContent)
     .digest("base64");
   console.info("polar_webhook_sig_probe", {
-    receivedSignatureHeader,
+    receivedSignatureHeader: webhookSignature,
     computedSigA,
     computedSigB,
     webhookId,
@@ -34,6 +35,26 @@ export async function POST(request: Request) {
     startsWithWhsec: secret.startsWith("whsec_"),
   });
 
+  try {
+    const eventFromStandard = new Webhook(secret).verify(body, {
+      "webhook-id": webhookId,
+      "webhook-timestamp": webhookTimestamp,
+      "webhook-signature": webhookSignature,
+    });
+    console.info("polar_standardwebhooks_probe", {
+      ok: true,
+      type: (eventFromStandard as { type?: string } | undefined)?.type ?? null,
+    });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    console.info("polar_standardwebhooks_probe", {
+      ok: false,
+      name: err.name,
+      message: err.message,
+      stack: err.stack,
+    });
+  }
+
   let event: { id?: string; type: string; data?: unknown };
   try {
     event = validateEvent(body, headers, secret) as {
@@ -41,7 +62,15 @@ export async function POST(request: Request) {
       type: string;
       data?: unknown;
     };
+    console.info("polar_validateEvent_probe", { ok: true, type: event.type });
   } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    console.info("polar_validateEvent_probe", {
+      ok: false,
+      name: err.name,
+      message: err.message,
+      stack: err.stack,
+    });
     if (error instanceof WebhookVerificationError) {
       return new Response(null, { status: 401 });
     }
