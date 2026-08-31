@@ -1,5 +1,5 @@
-import { validateEvent, WebhookVerificationError } from "@polar-sh/sdk/webhooks";
-import { Webhook } from "standardwebhooks";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { WebhookVerificationError } from "@polar-sh/sdk/webhooks";
 
 type PolarEvent = { id?: string; type: string; data?: unknown };
 
@@ -15,25 +15,55 @@ function asEvent(value: unknown): PolarEvent | null {
   };
 }
 
+function hmacKeys(secret: string): Buffer[] {
+  const keys = [Buffer.from(secret, "utf8")];
+  const remainder = secret.startsWith("whsec_") ? secret.slice("whsec_".length) : secret;
+  try {
+    const decoded = Buffer.from(remainder, "base64");
+    if (decoded.length > 0) keys.push(decoded);
+  } catch {
+    // ignore malformed base64
+  }
+  return keys;
+}
+
+function same(a: string, b: string): boolean {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+}
+
 export function verifyPolarWebhook(
   body: string,
   headers: Record<string, string>,
   secret: string,
 ): PolarEvent {
-  try {
-    const spec = new Webhook(secret).verify(body, headers);
-    const event = asEvent(spec);
-    if (event) return event;
-  } catch {
-    // Polar historically signed with the literal secret bytes; SDK matches that.
+  const msgId = headers["webhook-id"];
+  const timestamp = headers["webhook-timestamp"];
+  const signatureHeader = headers["webhook-signature"];
+  if (!msgId || !timestamp || !signatureHeader) {
+    throw new WebhookVerificationError("Missing required headers");
   }
 
-  try {
-    return validateEvent(body, headers, secret) as PolarEvent;
-  } catch (error) {
-    if (error instanceof WebhookVerificationError) throw error;
-    const parsed = asEvent(JSON.parse(body) as unknown);
-    if (parsed) return parsed;
-    throw error;
+  const signed = `${msgId}.${timestamp}.${body}`;
+  const offered = signatureHeader
+    .split(" ")
+    .map((part) => part.split(",")[1])
+    .filter((part): part is string => Boolean(part));
+
+  const matched = hmacKeys(secret).some((key) => {
+    const expected = createHmac("sha256", key).update(signed).digest("base64");
+    return offered.some((signature) => same(expected, signature));
+  });
+
+  if (!matched) {
+    throw new WebhookVerificationError("No matching signature found");
   }
+
+  const event = asEvent(JSON.parse(body) as unknown);
+  if (!event) {
+    throw new WebhookVerificationError("Invalid payload");
+  }
+  return event;
 }
