@@ -15,23 +15,23 @@ function asEvent(value: unknown): PolarEvent | null {
   };
 }
 
-function hmacKeys(secret: string): Buffer[] {
-  const keys = [Buffer.from(secret, "utf8")];
-  const remainder = secret.startsWith("whsec_") ? secret.slice("whsec_".length) : secret;
-  try {
-    const decoded = Buffer.from(remainder, "base64");
-    if (decoded.length > 0) keys.push(decoded);
-  } catch {
-    // ignore malformed base64
-  }
-  return keys;
+function decodeSignature(value: string): Buffer | null {
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/");
+  const pad = padded.length % 4 === 0 ? "" : "=".repeat(4 - (padded.length % 4));
+  const decoded = Buffer.from(padded + pad, "base64");
+  return decoded.length > 0 ? decoded : null;
 }
 
-function same(a: string, b: string): boolean {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  if (left.length !== right.length) return false;
-  return timingSafeEqual(left, right);
+function hmacKeys(secret: string): Buffer[] {
+  return [Buffer.from(secret, "utf8")];
+}
+
+function hmacMatches(key: Buffer, signed: string, offered: Buffer[]): boolean {
+  const digest = createHmac("sha256", key).update(signed, "utf8").digest();
+  return offered.some((signature) => {
+    if (signature.length !== digest.length) return false;
+    return timingSafeEqual(signature, digest);
+  });
 }
 
 export function verifyPolarWebhook(
@@ -50,13 +50,11 @@ export function verifyPolarWebhook(
   const offered = signatureHeader
     .split(" ")
     .map((part) => part.split(",")[1])
-    .filter((part): part is string => Boolean(part));
+    .filter((part): part is string => Boolean(part))
+    .map(decodeSignature)
+    .filter((part): part is Buffer => part !== null);
 
-  const matched = hmacKeys(secret).some((key) => {
-    const expected = createHmac("sha256", key).update(signed).digest("base64");
-    return offered.some((signature) => same(expected, signature));
-  });
-
+  const matched = hmacKeys(secret).some((key) => hmacMatches(key, signed, offered));
   if (!matched) {
     throw new WebhookVerificationError("No matching signature found");
   }
