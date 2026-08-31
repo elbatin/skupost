@@ -1,4 +1,4 @@
-export type ProviderId = "grok-4.6-high" | "sonnet-4-6";
+export type ProviderId = "grok-4.6" | "sonnet-4-6";
 
 export type BrandTone = "direct" | "playful" | "premium";
 

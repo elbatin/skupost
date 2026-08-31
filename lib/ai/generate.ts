@@ -1,14 +1,15 @@
+import { checkContentSafety, safetyRetryNote } from "@/lib/ai/content-safety";
 import { complete, estimateCostUsd } from "@/lib/ai/provider";
 import { STAGE_A_SYSTEM, stageAUser, stageBSystem, stageBUser } from "@/lib/ai/prompts";
 import { generationOutputSchema, stageASchema, type GenerationOutput, type StageAResult } from "@/lib/ai/schema";
 import { GenerateError, ProviderError, type BrandTone } from "@/lib/ai/types";
 import type { ProductDraft } from "@/lib/extract/types";
 
-const RUN_TIMEOUT_MS = 55_000;
+const RUN_TIMEOUT_MS = 110_000;
 const STAGE_A_MAX = 600;
 const STAGE_B_MAX = 3500;
 const STAGE_A_ATTEMPT_MS = 10_000;
-const STAGE_B_ATTEMPT_MS = 15_000;
+const STAGE_B_ATTEMPT_MS = 35_000;
 
 function parseJson(text: string): unknown {
   return JSON.parse(text);
@@ -20,9 +21,10 @@ async function completeStage<T>(
   user: string,
   maxOutputTokens: number,
   schema: { safeParse: (value: unknown) => { success: true; data: T } | { success: false } },
+  maxAttempts = 2,
 ): Promise<T> {
   let lastError: unknown;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const result = await complete({
       system,
       user,
@@ -71,13 +73,30 @@ export async function generatePosts(
       STAGE_A_MAX,
       stageASchema,
     );
-    return completeStage<GenerationOutput>(
+    const inputText = [product.title, product.description, product.brand]
+      .filter(Boolean)
+      .join(" ");
+    const posts = await completeStage<GenerationOutput>(
       "B",
       stageBSystem(tone),
       stageBUser(product, stageA),
       STAGE_B_MAX,
       generationOutputSchema,
     );
+    const firstHits = checkContentSafety(posts, inputText);
+    if (firstHits.length === 0) return posts;
+    const retried = await completeStage<GenerationOutput>(
+      "B",
+      stageBSystem(tone),
+      stageBUser(product, stageA, safetyRetryNote(firstHits)),
+      STAGE_B_MAX,
+      generationOutputSchema,
+      1,
+    );
+    if (checkContentSafety(retried, inputText).length > 0) {
+      throw new GenerateError("invalid_output");
+    }
+    return retried;
   })();
 
   let timer: ReturnType<typeof setTimeout> | undefined;

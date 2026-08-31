@@ -13,7 +13,7 @@ export const STAGE_A_SYSTEM = `You are a merchandiser for a US online shop. Repl
 Schema:
 {"audience":"string","angles":["string","string","string"],"objections":["string","string","string"]}
 
-audience: one sentence, who buys this and why.
+audience: one sentence on who this is for, without guessing age, gender, or lifestyle unless the product text states it. Prefer 'anyone who wants X' over a demographic.
 angles: exactly 3 distinct sales angles (not slogans).
 objections: exactly 3 real purchase objections a US shopper might have.`;
 
@@ -30,6 +30,8 @@ export function stageBSystem(tone: BrandTone): string {
 Tone:
 ${TONE_BLOCKS[tone]}
 
+Only use facts explicitly given above. Do not invent specifications, materials, dimensions, weight, certifications, or features. Do not assume or state a target audience (age, gender, lifestyle) unless it is explicitly given — write for 'anyone who wants X' style framing instead of guessing who the buyer is. Do not claim a function or benefit (e.g. pest deterrent, hypoallergenic, eco-friendly) unless it is explicitly stated in the input. Do not make negative claims ('no dyes', 'no chemicals', 'cruelty-free') unless explicitly stated. When in doubt, describe only what is given and let the product speak for itself.
+
 Platform rules:
 - Reels: 3 items. hook in the first line, spoken script 8–15 seconds, on_screen_text 2–5 short lines, one cta.
 - Carousel: 5 to 7 slides. First slide is the hook. Last slide is the cta. caption is the Instagram caption.
@@ -41,8 +43,12 @@ Schema:
 {"product_summary":{"one_liner":"string","audience":"string","key_benefits":["string","string","string"]},"reels":[{"hook":"string","script":"string","on_screen_text":["string"],"cta":"string"}],"carousel":{"slides":[{"headline":"string","body":"string"}],"caption":"string"},"stories":[{"idea":"string","text":"string"}],"captions":[{"platform":"instagram","text":"string","hashtags":["string"]},{"platform":"tiktok","text":"string","hashtags":["string"]}],"ad_copy":[{"angle":"string","primary_text":"string","headline":"string"}]}`;
 }
 
-export function stageBUser(product: ProductDraft, stageA: StageAResult): string {
-  return `Product name: ${field(product.title)}
+export function stageBUser(
+  product: ProductDraft,
+  stageA: StageAResult,
+  extra?: string,
+): string {
+  const base = `Product name: ${field(product.title)}
 Description: ${field(product.description)}
 Price: ${field(product.price)} ${field(product.currency)}
 Brand: ${field(product.brand)}
@@ -56,4 +62,5 @@ Objections to answer:
 1. ${stageA.objections[0]}
 2. ${stageA.objections[1]}
 3. ${stageA.objections[2]}`;
+  return extra ? `${base}\n\n${extra}` : base;
 }

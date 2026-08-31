@@ -24,22 +24,22 @@ function chatCompletionsUrl(base: string): string {
 
 function slots(): Slot[] {
   const list: Slot[] = [];
-  if (aiEnv.proxyApiKey) {
-    list.push({
-      id: "grok-4.6-high",
-      model: "grok-4.6-high",
-      url: chatCompletionsUrl(aiEnv.grokBaseUrl ?? "https://grok.claude.gg/v1"),
-      apiKey: aiEnv.proxyApiKey,
-      auth: "bearer",
-    });
-    list.push({
-      id: "sonnet-4-6",
-      model: "sonnet-4-6",
-      url: chatCompletionsUrl(aiEnv.claudeProxyBaseUrl ?? "https://app.claude.gg"),
-      apiKey: aiEnv.proxyApiKey,
-      auth: "x-api-key",
-    });
-  }
+  if (!aiEnv.proxyApiKey) return list;
+  const grok: Slot = {
+    id: "grok-4.6",
+    model: "grok-4.6",
+    url: chatCompletionsUrl(aiEnv.grokBaseUrl ?? "https://grok.claude.gg/v1"),
+    apiKey: aiEnv.proxyApiKey,
+    auth: "bearer",
+  };
+  const sonnet: Slot = {
+    id: "sonnet-4-6",
+    model: "sonnet-4-6",
+    url: chatCompletionsUrl(aiEnv.claudeProxyBaseUrl ?? "https://app.claude.gg"),
+    apiKey: aiEnv.proxyApiKey,
+    auth: "x-api-key",
+  };
+  list.push(sonnet, grok);
   return list;
 }
 
