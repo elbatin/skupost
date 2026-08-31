@@ -1,30 +1,30 @@
-import { polarEnv } from "@/lib/polar/env";
+import { createHash } from "node:crypto";
+import { validateEvent, WebhookVerificationError } from "@polar-sh/sdk/webhooks";
 import { handlePolarEvent } from "@/lib/polar/webhook-handler";
-import { verifyPolarWebhook } from "@/lib/polar/verify-webhook";
-import { WebhookVerificationError } from "@polar-sh/sdk/webhooks";
-
-function webhookHeaders(request: Request): Record<string, string> {
-  const headers: Record<string, string> = {};
-  for (const name of ["webhook-id", "webhook-timestamp", "webhook-signature"]) {
-    const value = request.headers.get(name);
-    if (value) headers[name] = value;
-  }
-  return headers;
-}
 
 export async function POST(request: Request) {
-  const secret = polarEnv.webhookSecret;
+  const secret =
+    process.env.POLAR_ENV === "production"
+      ? process.env.POLAR_WEBHOOK_SECRET
+      : process.env.POLAR_SANDBOX_WEBHOOK_SECRET;
   if (!secret) return new Response(null, { status: 401 });
 
   const body = await request.text();
-  const headers = webhookHeaders(request);
-  if (!headers["webhook-id"] || !headers["webhook-timestamp"] || !headers["webhook-signature"]) {
-    return new Response(null, { status: 401 });
-  }
+  const headers = Object.fromEntries(request.headers);
+
+  console.info("polar_webhook_secret_probe", {
+    secretLength: secret.length,
+    secretSha256: createHash("sha256").update(secret).digest("hex"),
+    startsWithWhsec: secret.startsWith("whsec_"),
+  });
 
   let event: { id?: string; type: string; data?: unknown };
   try {
-    event = verifyPolarWebhook(body, headers, secret);
+    event = validateEvent(body, headers, secret) as {
+      id?: string;
+      type: string;
+      data?: unknown;
+    };
   } catch (error) {
     if (error instanceof WebhookVerificationError) {
       return new Response(null, { status: 401 });
