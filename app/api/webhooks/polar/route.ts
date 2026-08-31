@@ -17,6 +17,14 @@ export async function POST(request: Request) {
 
   const body = await request.text();
   const headers = webhookHeaders(request);
+  console.info("polar_webhook_probe", {
+    bodyLength: body.length,
+    webhookId: Boolean(request.headers.get("webhook-id")),
+    webhookTimestamp: Boolean(request.headers.get("webhook-timestamp")),
+    webhookSignature: Boolean(request.headers.get("webhook-signature")),
+    secretPresent: Boolean(secret),
+    polarMode: polarEnv.mode,
+  });
   if (!headers["webhook-id"] || !headers["webhook-timestamp"] || !headers["webhook-signature"]) {
     return new Response(null, { status: 401 });
   }

@@ -1,5 +1,5 @@
 function optional(value: string | undefined): string | undefined {
-  const trimmed = value?.trim();
+  const trimmed = value?.trim().replace(/^['"]|['"]$/g, "").trim();
   return trimmed ? trimmed : undefined;
 }
 
