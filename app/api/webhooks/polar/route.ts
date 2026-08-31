@@ -8,7 +8,7 @@ export async function POST(request: Request) {
     process.env.POLAR_ENV === "production"
       ? process.env.POLAR_WEBHOOK_SECRET
       : process.env.POLAR_SANDBOX_WEBHOOK_SECRET;
-  if (!secret) return new Response(null, { status: 401 });
+  if (!secret) return Response.json({ code: "E1" }, { status: 401 });
 
   const body = await request.text();
   const headers = Object.fromEntries(request.headers);
@@ -72,9 +72,9 @@ export async function POST(request: Request) {
       stack: err.stack,
     });
     if (error instanceof WebhookVerificationError) {
-      return new Response(null, { status: 401 });
+      return Response.json({ code: "E2" }, { status: 401 });
     }
-    return new Response(null, { status: 401 });
+    return Response.json({ code: "E3" }, { status: 401 });
   }
 
   await handlePolarEvent(event);
