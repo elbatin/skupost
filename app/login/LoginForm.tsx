@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { createClient } from "@/lib/supabase/client";
 
@@ -15,30 +14,43 @@ export function LoginForm() {
     event.preventDefault();
     setBusy(true);
     setError(null);
-    const supabase = createClient();
-    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-    if (signInError) {
-      const { error: signUpError } = await supabase.auth.signUp({ email, password });
-      if (signUpError) {
-        setError("Could not sign in. Check the email and password, then try Log in again.");
-        setBusy(false);
-        return;
+    try {
+      const supabase = createClient();
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (signInError) {
+        const { error: signUpError } = await supabase.auth.signUp({ email, password });
+        if (signUpError) {
+          setError("Could not sign in. Check the email and password, then try Log in again.");
+          return;
+        }
       }
+      window.location.assign("/generate");
+    } catch {
+      setError("Could not sign in. Check the email and password, then try Log in again.");
+    } finally {
+      setBusy(false);
     }
-    window.location.assign("/generate");
   }
 
   async function onGoogle() {
     setBusy(true);
     setError(null);
-    const supabase = createClient();
-    const origin = window.location.origin;
-    const { error: oauthError } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${origin}/auth/callback` },
-    });
-    if (oauthError) {
+    try {
+      const supabase = createClient();
+      const origin = window.location.origin;
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: `${origin}/auth/callback` },
+      });
+      if (oauthError) {
+        setError("Google sign-in could not start. Try Log in with email, or try again.");
+      }
+    } catch {
       setError("Google sign-in could not start. Try Log in with email, or try again.");
+    } finally {
       setBusy(false);
     }
   }
@@ -67,13 +79,22 @@ export function LoginForm() {
           className="rounded-sm border border-border-subtle bg-paper px-space-3 py-space-2 text-body text-ink"
         />
         {error ? <p className="text-small text-alert">{error}</p> : null}
-        <Button type="submit" loading={busy}>
+        <button
+          type="submit"
+          disabled={busy}
+          className="inline-flex w-fit shrink-0 items-center justify-center rounded-md bg-signal px-space-4 py-space-2 text-body font-semibold text-paper disabled:opacity-40"
+        >
           {busy ? "Signing in…" : "Log in"}
-        </Button>
+        </button>
       </form>
-      <Button type="button" variant="secondary" onClick={onGoogle} disabled={busy}>
+      <button
+        type="button"
+        onClick={onGoogle}
+        disabled={busy}
+        className="inline-flex w-fit shrink-0 items-center justify-center rounded-md border border-border-subtle bg-transparent px-space-4 py-space-2 text-body font-semibold text-ink disabled:opacity-40"
+      >
         Continue with Google
-      </Button>
+      </button>
     </div>
   );
 }

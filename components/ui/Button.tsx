@@ -30,6 +30,7 @@ export function Button({
 
   return (
     <button
+      {...props}
       type={type}
       disabled={isDisabled}
       aria-busy={loading || undefined}
@@ -41,7 +42,6 @@ export function Button({
         isDisabled && "opacity-40",
         className,
       )}
-      {...props}
     >
       {children}
     </button>

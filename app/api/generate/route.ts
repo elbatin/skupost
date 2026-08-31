@@ -59,13 +59,13 @@ export async function POST(request: Request) {
   try {
     const resolvedTone = (tone as BrandTone) || "direct";
     const posts = await generatePosts(product, resolvedTone);
-    await persistGenerationIfSignedIn({
+    const generationId = await persistGenerationIfSignedIn({
       product,
       tone: resolvedTone,
       posts,
       model: "sonnet-4-6",
     });
-    return Response.json({ posts });
+    return Response.json({ posts, generationId });
   } catch (error) {
     if (error instanceof GenerateError) return jsonError(error.code);
     return jsonError("provider_error");

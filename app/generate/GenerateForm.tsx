@@ -6,9 +6,9 @@ import { Card } from "@/components/ui/Card";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Input } from "@/components/ui/Input";
-import { LabelCard } from "@/components/ui/LabelCard";
 import { GENERATE_MESSAGES, type BrandTone, type GenerateErrorCode } from "@/lib/ai/types";
 import type { GenerationOutput } from "@/lib/ai/schema";
+import { GenerationCards } from "@/lib/generation-cards";
 import { EXTRACT_MESSAGES, type ExtractErrorCode, type ProductDraft } from "@/lib/extract/types";
 
 const emptyDraft: ProductDraft = {
@@ -28,6 +28,7 @@ export function GenerateForm() {
   const [writing, setWriting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [posts, setPosts] = useState<GenerationOutput | null>(null);
+  const [generationId, setGenerationId] = useState<string | null>(null);
 
   function setField<K extends keyof ProductDraft>(key: K, value: string) {
     setDraft((current) => ({
@@ -85,6 +86,7 @@ export function GenerateForm() {
       }
       const payload = (await response.json()) as {
         posts?: GenerationOutput;
+        generationId?: string | null;
         error?: { code: GenerateErrorCode; message: string };
       };
       if (!response.ok || !payload.posts) {
@@ -92,6 +94,7 @@ export function GenerateForm() {
         return;
       }
       setPosts(payload.posts);
+      setGenerationId(payload.generationId ?? null);
     } catch {
       setError(GENERATE_MESSAGES.provider_error);
     } finally {
@@ -182,41 +185,14 @@ export function GenerateForm() {
 
       {posts ? (
         <div className="flex flex-col gap-space-4">
-          {posts.reels.map((reel, index) => (
-            <LabelCard key={`reel-${index}`} sku={`REEL ${index + 1}`}>
-              <p>{reel.hook}</p>
-              <p className="mt-space-2">{reel.script}</p>
-              <CopyButton text={[reel.hook, reel.script, reel.cta].join("\n")} />
-            </LabelCard>
-          ))}
-          <LabelCard sku="CAROUSEL">
-            {posts.carousel.slides.map((slide) => (
-              <p key={slide.headline} className="mt-space-2">
-                {slide.headline}: {slide.body}
-              </p>
-            ))}
-            <CopyButton text={posts.carousel.caption} />
-          </LabelCard>
-          {posts.stories.map((story, index) => (
-            <LabelCard key={`story-${index}`} sku={`STORY ${index + 1}`}>
-              <p>{story.idea}</p>
-              <p className="mt-space-2">{story.text}</p>
-              <CopyButton text={`${story.idea}\n${story.text}`} />
-            </LabelCard>
-          ))}
-          {posts.captions.map((caption) => (
-            <LabelCard key={caption.platform} sku={caption.platform.toUpperCase()}>
-              <p>{caption.text}</p>
-              <CopyButton text={caption.text} />
-            </LabelCard>
-          ))}
-          {posts.ad_copy.map((ad, index) => (
-            <LabelCard key={`ad-${index}`} sku={`AD ${index + 1}`}>
-              <p>{ad.headline}</p>
-              <p className="mt-space-2">{ad.primary_text}</p>
-              <CopyButton text={`${ad.headline}\n${ad.primary_text}`} />
-            </LabelCard>
-          ))}
+          <GenerationCards posts={posts} />
+          {generationId ? (
+            <CopyButton
+              text={`${window.location.origin}/p/${generationId}`}
+              idleLabel="Copy link to share"
+              doneLabel="Copied"
+            />
+          ) : null}
         </div>
       ) : null}
     </div>

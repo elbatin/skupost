@@ -5,9 +5,15 @@ import { Button } from "@/components/ui/Button";
 
 type CopyButtonProps = {
   text: string;
+  idleLabel?: string;
+  doneLabel?: string;
 };
 
-export function CopyButton({ text }: CopyButtonProps) {
+export function CopyButton({
+  text,
+  idleLabel = "Copy",
+  doneLabel = "Copied",
+}: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -18,7 +24,7 @@ export function CopyButton({ text }: CopyButtonProps) {
 
   return (
     <Button variant="secondary" onClick={copy}>
-      <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+      <span aria-live="polite">{copied ? doneLabel : idleLabel}</span>
     </Button>
   );
 }
