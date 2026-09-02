@@ -19,6 +19,7 @@ export function SubscribeButton({
     try {
       const response = await fetch("/api/checkout", {
         method: "POST",
+        credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ plan }),
       });

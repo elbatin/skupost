@@ -44,6 +44,7 @@ export function GenerateForm() {
     try {
       const response = await fetch("/api/extract", {
         method: "POST",
+        credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ url: link }),
       });
@@ -77,6 +78,7 @@ export function GenerateForm() {
     try {
       const response = await fetch("/api/generate", {
         method: "POST",
+        credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ product: draft, tone }),
       });
