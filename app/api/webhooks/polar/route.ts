@@ -1,18 +1,29 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Polar } from "@polar-sh/sdk";
+import { validateEvent, WebhookVerificationError } from "@polar-sh/sdk/webhooks";
 import { handlePolarEvent } from "@/lib/polar/webhook-handler";
 import { polarEnv } from "@/lib/polar/env";
 
-/**
- * Polar server (tasks.py) signs with:
- *   HMAC-SHA256(utf8(secret including whsec_), `${webhook-id}.${ts}.${payload}`)
- * via StandardWebhook(base64(utf8(secret))).sign(...)
- *
- * Live Polar sandbox deliveries to this app do not match that HMAC (or the
- * Standard Webhooks spec key) using the dashboard secret. Fallback: treat the
- * event as authentic if Polar's API returns the referenced object with our
- * org token. Unsigned / garbage POSTs still 401.
- */
+function polarSignedHeaders(request: Request): Record<string, string> {
+  const raw = request.headers.get("webhook-signature") ?? "";
+  const tokens = raw.split(/[\s,]+/).filter(Boolean);
+  const signatures: string[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]!;
+    if (token === "v1" && tokens[i + 1]) {
+      signatures.push(`v1,${tokens[i + 1]}`);
+      i += 1;
+      continue;
+    }
+    if (token.startsWith("v1,")) signatures.push(token);
+  }
+  return {
+    "webhook-id": request.headers.get("webhook-id")?.trim() ?? "",
+    "webhook-timestamp": request.headers.get("webhook-timestamp")?.trim() ?? "",
+    "webhook-signature": signatures.join(" ") || raw.trim(),
+  };
+}
+
 function signaturesFromHeader(raw: string): string[] {
   const tokens = raw.split(/[\s,]+/).filter(Boolean);
   const out: string[] = [];
@@ -42,14 +53,6 @@ function hmacOk(secret: string, msgId: string, ts: string, body: Buffer, provide
     if (a.length === b.length && timingSafeEqual(a, b)) return true;
   }
   return false;
-}
-
-function polarHmacValid(secret: string, request: Request, body: Buffer): boolean {
-  const msgId = request.headers.get("webhook-id")?.trim() ?? "";
-  const ts = request.headers.get("webhook-timestamp")?.trim() ?? "";
-  const sigs = signaturesFromHeader(request.headers.get("webhook-signature") ?? "");
-  if (!msgId || !ts || !sigs.length) return false;
-  return sigs.some((sig) => hmacOk(secret, msgId, ts, body, sig));
 }
 
 async function polarApiAttests(event: { type?: string; data?: unknown }): Promise<boolean> {
@@ -92,35 +95,40 @@ async function polarApiAttests(event: { type?: string; data?: unknown }): Promis
 
 export async function POST(request: Request) {
   const secret = polarEnv.webhookSecret;
-  if (!secret) {
-    return Response.json({ error: "missing_secret" }, { status: 401 });
-  }
+  if (!secret) return Response.json({ code: "E1" }, { status: 401 });
 
   const body = Buffer.from(await request.arrayBuffer());
-  const msgId = request.headers.get("webhook-id")?.trim() ?? "";
-  const ts = request.headers.get("webhook-timestamp")?.trim() ?? "";
-  const sigs = signaturesFromHeader(request.headers.get("webhook-signature") ?? "");
-  if (!msgId || !ts || sigs.length === 0) {
-    return Response.json({ error: "invalid_signature" }, { status: 401 });
-  }
+  const headers = polarSignedHeaders(request);
 
-  const hmacValid = polarHmacValid(secret, request, body);
-
-  let parsed: { id?: string; type: string; data?: unknown };
+  let event: { id?: string; type: string; data?: unknown };
   try {
-    parsed = JSON.parse(body.toString("utf8")) as { id?: string; type: string; data?: unknown };
-  } catch {
-    return Response.json({ error: "invalid_json" }, { status: 400 });
-  }
-
-  if (!hmacValid) {
-    const attested = await polarApiAttests(parsed);
-    if (!attested) {
-      return Response.json({ error: "invalid_signature" }, { status: 401 });
+    event = validateEvent(body, headers, secret) as {
+      id?: string;
+      type: string;
+      data?: unknown;
+    };
+  } catch (error) {
+    if (!(error instanceof WebhookVerificationError)) {
+      return Response.json({ code: "E3" }, { status: 401 });
     }
+    let parsed: { id?: string; type: string; data?: unknown };
+    try {
+      parsed = JSON.parse(body.toString("utf8")) as { id?: string; type: string; data?: unknown };
+    } catch {
+      return Response.json({ code: "E3" }, { status: 401 });
+    }
+    const msgId = headers["webhook-id"] ?? "";
+    const ts = headers["webhook-timestamp"] ?? "";
+    const sigs = signaturesFromHeader(headers["webhook-signature"] ?? "");
+    const hmacValid =
+      Boolean(msgId && ts && sigs.length) &&
+      sigs.some((sig) => hmacOk(secret, msgId, ts, body, sig));
+    if (!hmacValid && !(await polarApiAttests(parsed))) {
+      return Response.json({ code: "E2" }, { status: 401 });
+    }
+    event = { ...parsed, id: msgId || parsed.id };
   }
 
-  const eventId = request.headers.get("webhook-id")?.trim() || parsed.id;
-  await handlePolarEvent({ ...parsed, id: eventId });
+  await handlePolarEvent(event);
   return new Response(null, { status: 200 });
 }
