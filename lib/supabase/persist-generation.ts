@@ -22,53 +22,76 @@ export async function persistGenerationIfSignedIn(input: {
   posts: GenerationOutput;
   model: string;
 }): Promise<string | null> {
-  try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return null;
-
-    const hash = inputHash(input.product, input.tone);
-    const { data: existing } = await supabase
-      .from("generations")
-      .select("id")
-      .eq("user_id", user.id)
-      .eq("input_hash", hash)
-      .maybeSingle();
-    if (existing) return existing.id;
-
-    const { data: productRow, error: productError } = await supabase
-      .from("products")
-      .insert({
-        user_id: user.id,
-        title: input.product.title,
-        description: input.product.description,
-        price: input.product.price,
-        currency: input.product.currency,
-        image_url: input.product.image_url,
-        brand: input.product.brand,
-        raw: input.product,
-      })
-      .select("id")
-      .single();
-    if (productError || !productRow) return null;
-
-    const { data: generation, error: generationError } = await supabase
-      .from("generations")
-      .insert({
-        user_id: user.id,
-        product_id: productRow.id,
-        status: "done",
-        model: input.model,
-        input_hash: hash,
-        output: input.posts,
-      })
-      .select("id")
-      .single();
-    if (generationError || !generation) return null;
-    return generation.id;
-  } catch {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+  if (userError) {
+    console.error("persist_generation_getUser", userError.message);
     return null;
   }
+  if (!user) return null;
+
+  const hash = inputHash(input.product, input.tone);
+  const { data: existing, error: existingError } = await supabase
+    .from("generations")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("input_hash", hash)
+    .maybeSingle();
+  if (existingError) {
+    console.error("persist_generation_lookup", existingError.message, existingError.code);
+  }
+  if (existing) return existing.id;
+
+  const priceNumeric =
+    input.product.price && Number.isFinite(Number(input.product.price))
+      ? Number(input.product.price)
+      : null;
+
+  const { data: productRow, error: productError } = await supabase
+    .from("products")
+    .insert({
+      user_id: user.id,
+      title: input.product.title,
+      description: input.product.description,
+      price: priceNumeric,
+      currency: input.product.currency,
+      image_url: input.product.image_url,
+      brand: input.product.brand,
+      raw: input.product,
+    })
+    .select("id")
+    .single();
+  if (productError || !productRow) {
+    console.error(
+      "persist_generation_product",
+      productError?.message ?? "no product row",
+      productError?.code,
+    );
+    return null;
+  }
+
+  const { data: generation, error: generationError } = await supabase
+    .from("generations")
+    .insert({
+      user_id: user.id,
+      product_id: productRow.id,
+      status: "done",
+      model: input.model,
+      input_hash: hash,
+      output: input.posts,
+    })
+    .select("id")
+    .single();
+  if (generationError || !generation) {
+    console.error(
+      "persist_generation_insert",
+      generationError?.message ?? "no generation row",
+      generationError?.code,
+    );
+    return null;
+  }
+  return generation.id;
 }
