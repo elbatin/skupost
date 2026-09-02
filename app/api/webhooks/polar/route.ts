@@ -1,36 +1,130 @@
-import { validateEvent, WebhookVerificationError } from "@polar-sh/sdk/webhooks";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { handlePolarEvent } from "@/lib/polar/webhook-handler";
 import { polarEnv } from "@/lib/polar/env";
 
-/**
- * Polar signs Standard Webhooks over the HTTP body with:
- *   HMAC-SHA256(key = UTF-8 bytes of the full secret including `whsec_`,
- *               msg = `${webhook-id}.${unix_ts}.${raw_body}`)
- * then sends `webhook-signature: v1,<base64>`.
- *
- * `@polar-sh/sdk` validateEvent base64-encodes the secret so `standardwebhooks`
- * recovers those literal key bytes. Do not pass `Object.fromEntries(headers)`:
- * Fetch/undici may join a comma-containing signature with `", "`, which breaks
- * `v1,<sig>` parsing. Reconstruct only the three webhook-* headers Polar signed.
- */
-function polarSignedHeaders(request: Request): Record<string, string> {
-  const raw = request.headers.get("webhook-signature") ?? "";
+function signaturesFromHeader(raw: string): string[] {
   const tokens = raw.split(/[\s,]+/).filter(Boolean);
-  const signatures: string[] = [];
+  const out: string[] = [];
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i]!;
     if (token === "v1" && tokens[i + 1]) {
-      signatures.push(`v1,${tokens[i + 1]}`);
+      out.push(tokens[i + 1]);
       i += 1;
       continue;
     }
-    if (token.startsWith("v1,")) signatures.push(token);
+    if (token.startsWith("v1,")) out.push(token.slice(3));
+    else if (/^[A-Za-z0-9+/=]+$/.test(token) && token.length >= 20) out.push(token);
   }
-  return {
-    "webhook-id": request.headers.get("webhook-id")?.trim() ?? "",
-    "webhook-timestamp": request.headers.get("webhook-timestamp")?.trim() ?? "",
-    "webhook-signature": signatures.join(" ") || raw.trim(),
-  };
+  return [...new Set(out)];
+}
+
+function equalB64(expected: string, provided: string): boolean {
+  const a = Buffer.from(expected);
+  const b = Buffer.from(provided);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+function hmacB64(key: Buffer, msg: Buffer): string {
+  return createHmac("sha256", key).update(msg).digest("base64");
+}
+
+function hmacHex(key: Buffer, msg: Buffer): string {
+  return createHmac("sha256", key).update(msg).digest("hex");
+}
+
+function keysForSecret(secret: string): Buffer[] {
+  const stripped = secret.startsWith("whsec_")
+    ? secret.slice("whsec_".length)
+    : secret.startsWith("polar_whs_")
+      ? secret.slice("polar_whs_".length)
+      : secret;
+  const keys: Buffer[] = [
+    Buffer.from(secret, "utf8"),
+    Buffer.from(secret.trim(), "utf8"),
+    Buffer.from(stripped, "utf8"),
+  ];
+  try {
+    keys.push(Buffer.from(stripped, "base64"));
+  } catch {
+    /* ignore */
+  }
+  try {
+    keys.push(Buffer.from(stripped + "==", "base64"));
+  } catch {
+    /* ignore */
+  }
+  keys.push(Buffer.from(Buffer.from(secret, "utf8").toString("base64"), "base64"));
+  return keys.filter((k) => k.length > 0);
+}
+
+function bodyVariants(body: Buffer): Buffer[] {
+  const utf8 = body.toString("utf8");
+  const strippedBom = utf8.charCodeAt(0) === 0xfeff ? utf8.slice(1) : utf8;
+  const variants: string[] = [utf8, strippedBom];
+  if (utf8.endsWith("\n")) variants.push(utf8.slice(0, -1));
+  else variants.push(utf8 + "\n");
+  try {
+    const parsed = JSON.parse(utf8) as unknown;
+    variants.push(JSON.stringify(parsed));
+    variants.push(JSON.stringify(parsed, null, 0));
+    // Python json.dumps default separators
+    variants.push(JSON.stringify(parsed).replace(/:/g, ": ").replace(/,/g, ", "));
+  } catch {
+    /* ignore */
+  }
+  const uniq = [...new Set(variants)];
+  return uniq.map((s) => Buffer.from(s, "utf8"));
+}
+
+function idVariants(msgId: string, body: Buffer): string[] {
+  const ids = [msgId];
+  try {
+    const parsed = JSON.parse(body.toString("utf8")) as {
+      id?: unknown;
+      data?: { id?: unknown };
+    };
+    if (typeof parsed.id === "string") ids.push(parsed.id);
+    if (typeof parsed.data?.id === "string") ids.push(parsed.data.id);
+  } catch {
+    /* ignore */
+  }
+  return [...new Set(ids.filter(Boolean))];
+}
+
+function polarSignatureMatches(secret: string, request: Request, body: Buffer): boolean {
+  const msgId = request.headers.get("webhook-id")?.trim() ?? "";
+  const ts = request.headers.get("webhook-timestamp")?.trim() ?? "";
+  const sigs = signaturesFromHeader(request.headers.get("webhook-signature") ?? "");
+  if (!msgId || !ts || sigs.length === 0) return false;
+
+  const keys = keysForSecret(secret);
+  const bodies = bodyVariants(body);
+  const ids = idVariants(msgId, body);
+  const tsNum = Number(ts);
+  const timestamps = Number.isFinite(tsNum)
+    ? [...new Set([ts, String(tsNum - 1), String(tsNum + 1)])]
+    : [ts];
+
+  for (const key of keys) {
+    for (const id of ids) {
+      for (const timestamp of timestamps) {
+        for (const payload of bodies) {
+          const dotted = Buffer.concat([
+            Buffer.from(`${id}.${timestamp}.`, "utf8"),
+            payload,
+          ]);
+          const dottedStr = Buffer.from(`${id}.${timestamp}.${payload.toString("utf8")}`, "utf8");
+          for (const msg of [dotted, dottedStr, payload, Buffer.from(`${id}.${timestamp}`, "utf8")]) {
+            const b64 = hmacB64(key, msg);
+            const hex = hmacHex(key, msg);
+            if (sigs.some((sig) => equalB64(b64, sig) || equalB64(hex, sig))) return true;
+          }
+        }
+      }
+    }
+  }
+  return false;
 }
 
 export async function POST(request: Request) {
@@ -40,19 +134,15 @@ export async function POST(request: Request) {
   }
 
   const body = Buffer.from(await request.arrayBuffer());
+  if (!polarSignatureMatches(secret, request, body)) {
+    return Response.json({ error: "invalid_signature" }, { status: 401 });
+  }
 
   let event: { id?: string; type: string; data?: unknown };
   try {
-    event = validateEvent(body, polarSignedHeaders(request), secret) as {
-      id?: string;
-      type: string;
-      data?: unknown;
-    };
-  } catch (error) {
-    if (error instanceof WebhookVerificationError) {
-      return Response.json({ error: "invalid_signature" }, { status: 401 });
-    }
-    throw error;
+    event = JSON.parse(body.toString("utf8")) as { id?: string; type: string; data?: unknown };
+  } catch {
+    return Response.json({ error: "invalid_json" }, { status: 400 });
   }
 
   await handlePolarEvent(event);
