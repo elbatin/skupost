@@ -1,0 +1,9 @@
+Skupost is a web app for ecommerce sellers.
+
+Paste a public product page URL. Skupost extracts the product name, description, price, and brand, then writes a week of social posts in English: Reels, carousel slides, Stories, captions, and ads.
+
+Skupost does not generate images or video. Output is text only.
+
+Plans: Starter $29 for 30 generations each period. Pro $79 for 150 generations each period. Pricing: https://skupost.vercel.app/pricing
+
+Site: https://skupost.vercel.app

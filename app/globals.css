@@ -107,3 +107,12 @@ body {
   -webkit-mask-repeat: repeat-x;
   mask-repeat: repeat-x;
 }
+
+@keyframes home-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

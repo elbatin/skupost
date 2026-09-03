@@ -1,11 +1,33 @@
-export default function HomePage() {
+import { HomeDemo } from "@/app/HomeDemo";
+import { createClient } from "@/lib/supabase/server";
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Skupost",
+  description: "Paste a product link. Get a week of social posts.",
+  url: "https://skupost.vercel.app",
+  applicationCategory: "BusinessApplication",
+  offers: {
+    "@type": "Offer",
+    price: "29",
+    priceCurrency: "USD",
+  },
+};
+
+export default async function HomePage() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   return (
-    <main className="flex flex-1 flex-col px-6 py-16">
-      <h1 className="font-heading text-3xl font-bold">Skupost</h1>
-      <p className="mt-3 max-w-md text-base font-normal">
-        Paste a product link to get a week of social posts. This page is a
-        placeholder until the landing is built.
-      </p>
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-space-8 px-space-6 py-space-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <HomeDemo signedIn={Boolean(user)} />
     </main>
   );
 }

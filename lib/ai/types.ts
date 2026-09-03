@@ -10,7 +10,9 @@ export type GenerateErrorCode =
   | "timeout"
   | "rate_limited"
   | "not_configured"
-  | "limit_reached";
+  | "limit_reached"
+  | "demo_limit"
+  | "demo_unavailable";
 
 export const GENERATE_MESSAGES: Record<GenerateErrorCode, string> = {
   missing_name: "Add a product name, then try Generate posts.",
@@ -24,6 +26,9 @@ export const GENERATE_MESSAGES: Record<GenerateErrorCode, string> = {
   not_configured:
     "Posts cannot be written until the shop is connected. Enter details and try again later.",
   limit_reached: "You have used your 3 free generations. Open Pricing to subscribe.",
+  demo_limit: "You've already tried the demo today. Sign up to keep generating.",
+  demo_unavailable:
+    "The demo cannot run right now. Sign up to generate posts, or try again later.",
 };
 
 export const LIMIT_MESSAGES: Record<"free" | "starter" | "inactive", string> = {
@@ -42,6 +47,8 @@ export const GENERATE_STATUS: Record<GenerateErrorCode, number> = {
   rate_limited: 429,
   not_configured: 503,
   limit_reached: 403,
+  demo_limit: 403,
+  demo_unavailable: 503,
 };
 
 export type CompletionResult = {

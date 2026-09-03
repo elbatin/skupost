@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, IBM_Plex_Mono, Source_Sans_3 } from "next/font/google";
+import { SiteFooter } from "@/components/SiteFooter";
 import "./globals.css";
+
+const siteUrl = "https://skupost.vercel.app";
 
 const display = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -24,8 +27,22 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "Skupost",
   description: "Paste a product link. Get a week of social posts.",
+  openGraph: {
+    title: "Skupost",
+    description: "Paste a product link. Get a week of social posts.",
+    url: siteUrl,
+    locale: "en_US",
+    type: "website",
+    siteName: "Skupost",
+  },
+  twitter: {
+    card: "summary",
+    title: "Skupost",
+    description: "Paste a product link. Get a week of social posts.",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -36,6 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col bg-paper font-sans text-ink">
         {children}
+        <SiteFooter />
       </body>
     </html>
   );

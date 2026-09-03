@@ -2,11 +2,19 @@ import { CopyButton } from "@/components/ui/CopyButton";
 import { LabelCard } from "@/components/ui/LabelCard";
 import type { GenerationOutput } from "@/lib/ai/schema";
 
-export function GenerationCards({ posts }: { posts: GenerationOutput }) {
+export function GenerationCards({
+  posts,
+  skipFirstReel = false,
+}: {
+  posts: GenerationOutput;
+  skipFirstReel?: boolean;
+}) {
+  const reels = skipFirstReel ? posts.reels.slice(1) : posts.reels;
+  const reelOffset = skipFirstReel ? 1 : 0;
   return (
     <div className="flex flex-col gap-space-4">
-      {posts.reels.map((reel, index) => (
-        <LabelCard key={`reel-${index}`} sku={`REEL ${index + 1}`}>
+      {reels.map((reel, index) => (
+        <LabelCard key={`reel-${index + reelOffset}`} sku={`REEL ${index + reelOffset + 1}`}>
           <p>{reel.hook}</p>
           <p className="mt-space-2">{reel.script}</p>
           <CopyButton text={[reel.hook, reel.script, reel.cta].join("\n")} />

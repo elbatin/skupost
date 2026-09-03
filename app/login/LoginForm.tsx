@@ -3,6 +3,17 @@
 import { useState, type FormEvent } from "react";
 import { Input } from "@/components/ui/Input";
 import { createClient } from "@/lib/supabase/client";
+import { CLAIM_STORAGE_KEY } from "@/lib/claim/storage";
+import { CLAIM_UUID } from "@/lib/claim/types";
+
+function claimIdFromPage(): string | null {
+  const params = new URLSearchParams(window.location.search);
+  const fromQuery = params.get("claim");
+  if (fromQuery && CLAIM_UUID.test(fromQuery)) return fromQuery;
+  const stored = sessionStorage.getItem(CLAIM_STORAGE_KEY);
+  if (stored && CLAIM_UUID.test(stored)) return stored;
+  return null;
+}
 
 export function LoginForm() {
   const [email, setEmail] = useState("");
@@ -10,11 +21,27 @@ export function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  async function finishSignedIn(claimId: string | null) {
+    if (claimId) {
+      await fetch("/api/claim", {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ generationId: claimId }),
+      });
+      sessionStorage.removeItem(CLAIM_STORAGE_KEY);
+      window.location.assign(`/p/${claimId}`);
+      return;
+    }
+    window.location.assign("/generate");
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
+      const claimId = claimIdFromPage();
       const supabase = createClient();
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email,
@@ -27,7 +54,7 @@ export function LoginForm() {
           return;
         }
       }
-      window.location.assign("/generate");
+      await finishSignedIn(claimId);
     } catch {
       setError("Could not sign in. Check the email and password, then try Log in again.");
     } finally {
@@ -41,9 +68,15 @@ export function LoginForm() {
     try {
       const supabase = createClient();
       const origin = window.location.origin;
+      const claimId = claimIdFromPage();
+      const callback = new URL("/auth/callback", origin);
+      if (claimId) {
+        callback.searchParams.set("claim", claimId);
+        callback.searchParams.set("next", `/p/${claimId}`);
+      }
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${origin}/auth/callback` },
+        options: { redirectTo: callback.toString() },
       });
       if (oauthError) {
         setError("Google sign-in could not start. Try Log in with email, or try again.");

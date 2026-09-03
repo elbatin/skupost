@@ -1,6 +1,8 @@
 import { generatePosts } from "@/lib/ai/generate";
 import { allowGenerate, clientIp, generateLimitConfigured } from "@/lib/ai/rate-limit";
 import { persistGenerationIfSignedIn } from "@/lib/supabase/persist-generation";
+import { persistAnonymousGeneration } from "@/lib/supabase/persist-anonymous-generation";
+import { hashClientIp, ipHasDemoInWindow, recordAnonDemo } from "@/lib/supabase/anon-demos";
 import { assertCanGenerate, bumpFreeGeneration } from "@/lib/billing/entitlement";
 import {
   GENERATE_MESSAGES,
@@ -41,7 +43,8 @@ function asProduct(value: unknown): ProductDraft | null {
 
 export async function POST(request: Request) {
   if (!generateLimitConfigured()) return jsonError("not_configured");
-  const allowed = await allowGenerate(clientIp(request));
+  const ip = clientIp(request);
+  const allowed = await allowGenerate(ip);
   if (!allowed) return jsonError("rate_limited");
 
   const entitlement = await assertCanGenerate();
@@ -50,6 +53,13 @@ export async function POST(request: Request) {
       { error: { code: "limit_reached", message: LIMIT_MESSAGES[entitlement.kind] } },
       { status: 403 },
     );
+  }
+
+  const ipHash = hashClientIp(ip);
+  if (!entitlement.userId) {
+    const used = await ipHasDemoInWindow(ipHash);
+    if (used === null) return jsonError("demo_unavailable");
+    if (used) return jsonError("demo_limit");
   }
 
   let body: unknown;
@@ -69,12 +79,22 @@ export async function POST(request: Request) {
   try {
     const resolvedTone = (tone as BrandTone) || "direct";
     const posts = await generatePosts(product, resolvedTone);
-    const generationId = await persistGenerationIfSignedIn({
-      product,
-      tone: resolvedTone,
-      posts,
-      model: "sonnet-4-6",
-    });
+    const generationId = entitlement.userId
+      ? await persistGenerationIfSignedIn({
+          product,
+          tone: resolvedTone,
+          posts,
+          model: "sonnet-4-6",
+        })
+      : await persistAnonymousGeneration({
+          product,
+          tone: resolvedTone,
+          posts,
+          model: "sonnet-4-6",
+        });
+    if (!entitlement.userId && generationId) {
+      await recordAnonDemo({ ipHash, generationId });
+    }
     if (entitlement.userId && entitlement.plan === "free" && generationId) {
       await bumpFreeGeneration(entitlement.userId);
     }
