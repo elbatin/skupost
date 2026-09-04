@@ -165,7 +165,7 @@ export function HomeDemo() {
             <CopyButton text={[firstReel.hook, firstReel.script, firstReel.cta].join("\n")} />
           </LabelCard>
           <div className="relative overflow-hidden rounded-md">
-            <div className="pointer-events-none select-none overflow-hidden blur-[6px] opacity-40">
+            <div className="pointer-events-none select-none overflow-hidden blur-[3px] opacity-80">
               <GenerationCards posts={posts} skipFirstReel />
             </div>
             <div className="absolute inset-0 flex items-center justify-center bg-paper/80">
