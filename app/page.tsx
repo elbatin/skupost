@@ -1,5 +1,4 @@
 import { HomeDemo } from "@/app/HomeDemo";
-import { createClient } from "@/lib/supabase/server";
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -15,19 +14,14 @@ const jsonLd = {
   },
 };
 
-export default async function HomePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+export default function HomePage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-space-8 px-space-6 py-space-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <HomeDemo signedIn={Boolean(user)} />
+      <HomeDemo />
     </main>
   );
 }

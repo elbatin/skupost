@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -12,18 +12,29 @@ import type { GenerationOutput } from "@/lib/ai/schema";
 import { CLAIM_STORAGE_KEY } from "@/lib/claim/storage";
 import { EXTRACT_MESSAGES, type ExtractErrorCode, type ProductDraft } from "@/lib/extract/types";
 import { GenerationCards } from "@/lib/generation-cards";
+import { createClient } from "@/lib/supabase/client";
 
-type HomeDemoProps = {
-  signedIn: boolean;
-};
-
-export function HomeDemo({ signedIn }: HomeDemoProps) {
+export function HomeDemo() {
+  const [signedIn, setSignedIn] = useState(false);
   const [link, setLink] = useState("");
   const [writing, setWriting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [posts, setPosts] = useState<GenerationOutput | null>(null);
   const [generationId, setGenerationId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getSession().then(({ data }) => {
+      setSignedIn(Boolean(data.session?.user));
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSignedIn(Boolean(session?.user));
+    });
+    return () => subscription.unsubscribe();
+  }, []);
 
   async function onGenerate(event: FormEvent) {
     event.preventDefault();
@@ -88,6 +99,7 @@ export function HomeDemo({ signedIn }: HomeDemoProps) {
   const showSignupCta = errorCode === "demo_limit" || errorCode === "demo_unavailable";
   const firstReel = posts?.reels[0];
   const loginHref = generationId ? `/login?claim=${generationId}` : "/login";
+  const lockTeaser = Boolean(posts && firstReel && !signedIn);
 
   return (
     <div className="flex flex-col gap-space-8">
@@ -134,38 +146,38 @@ export function HomeDemo({ signedIn }: HomeDemoProps) {
         ) : null}
       </section>
 
-      {posts && firstReel ? (
-        signedIn ? (
-          <div className="flex flex-col gap-space-4 [animation:home-reveal_240ms_ease-out]">
-            <GenerationCards posts={posts} />
-            {generationId ? (
-              <Link href={`/p/${generationId}`} className="text-small underline">
-                Open the full page
+      {posts && firstReel && !lockTeaser ? (
+        <div className="flex flex-col gap-space-4 [animation:home-reveal_240ms_ease-out]">
+          <GenerationCards posts={posts} />
+          {generationId ? (
+            <Link href={`/p/${generationId}`} className="text-small underline">
+              Open the full page
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+
+      {lockTeaser && firstReel ? (
+        <div className="flex flex-col gap-space-4 [animation:home-reveal_240ms_ease-out]">
+          <LabelCard sku="REEL 1">
+            <p>{firstReel.hook}</p>
+            <p className="mt-space-2">{firstReel.script}</p>
+            <CopyButton text={[firstReel.hook, firstReel.script, firstReel.cta].join("\n")} />
+          </LabelCard>
+          <div className="relative overflow-hidden rounded-md">
+            <div className="pointer-events-none select-none overflow-hidden blur-[6px] opacity-40">
+              <GenerationCards posts={posts} skipFirstReel />
+            </div>
+            <div className="absolute inset-0 flex items-center justify-center bg-paper/80">
+              <Link
+                href={loginHref}
+                className="inline-flex w-fit shrink-0 items-center justify-center rounded-md border border-border-subtle bg-transparent px-space-4 py-space-2 text-body font-semibold text-ink"
+              >
+                Sign up to see all 13 posts
               </Link>
-            ) : null}
-          </div>
-        ) : (
-          <div className="flex flex-col gap-space-4 [animation:home-reveal_240ms_ease-out]">
-            <LabelCard sku="REEL 1">
-              <p>{firstReel.hook}</p>
-              <p className="mt-space-2">{firstReel.script}</p>
-              <CopyButton text={[firstReel.hook, firstReel.script, firstReel.cta].join("\n")} />
-            </LabelCard>
-            <div className="relative">
-              <div className="pointer-events-none max-h-80 overflow-hidden blur-sm opacity-40">
-                <GenerationCards posts={posts} skipFirstReel />
-              </div>
-              <div className="absolute inset-0 flex items-end justify-center bg-paper/70 pb-space-6">
-                <Link
-                  href={loginHref}
-                  className="inline-flex w-fit rounded-md border border-border-subtle bg-paper px-space-4 py-space-2 text-body font-semibold"
-                >
-                  Sign up to see all 13 posts
-                </Link>
-              </div>
             </div>
           </div>
-        )
+        </div>
       ) : null}
 
       <section className="flex flex-col gap-space-3">
