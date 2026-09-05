@@ -1,0 +1,26 @@
+export const HOME_FAQ = [
+  {
+    question: "How does Skupost generate posts?",
+    answer:
+      "You paste a public product page URL. Skupost reads the name, description, price, and brand, then writes text posts: 3 Reels, 1 carousel (5–7 slides), 5 Stories, 2 captions, and 2 ads.",
+  },
+  {
+    question: "Does it create images or video?",
+    answer: "No. Skupost writes text only. It does not generate images or video.",
+  },
+  {
+    question: "How much does it cost?",
+    answer:
+      "Starter is $29 for 30 generations each period. Pro is $79 for 150 generations each period. Signed-in accounts also have 3 free generations before a paid plan.",
+  },
+  {
+    question: "Can I try it without signing up?",
+    answer:
+      "Yes. The landing page runs one unsigned demo per network in 24 hours. Sign up to see all 13 posts and keep generating.",
+  },
+  {
+    question: "What platforms does it write for?",
+    answer:
+      "Each generation includes Reels, carousel slides, Stories, Instagram and TikTok captions, and ad copy.",
+  },
+] as const;

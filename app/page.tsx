@@ -1,6 +1,8 @@
 import { HomeDemo } from "@/app/HomeDemo";
+import { Card } from "@/components/ui/Card";
+import { HOME_FAQ } from "@/lib/home-faq";
 
-const jsonLd = {
+const softwareJsonLd = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   name: "Skupost",
@@ -14,14 +16,47 @@ const jsonLd = {
   },
 };
 
+const faqJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: HOME_FAQ.map((item) => ({
+    "@type": "Question",
+    name: item.question,
+    acceptedAnswer: {
+      "@type": "Answer",
+      text: item.answer,
+    },
+  })),
+};
+
 export default function HomePage() {
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-space-6 py-space-8">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
       />
       <HomeDemo />
+      <section
+        aria-labelledby="faq-heading"
+        className="mt-space-8 flex w-full flex-col items-center gap-space-5 text-center"
+      >
+        <h2 id="faq-heading" className="font-heading text-h2 font-semibold">
+          Questions
+        </h2>
+        <div className="flex w-full flex-col gap-space-4 text-left">
+          {HOME_FAQ.map((item) => (
+            <Card key={item.question}>
+              <h3 className="font-heading text-h3 font-semibold">{item.question}</h3>
+              <p className="mt-space-2 text-body">{item.answer}</p>
+            </Card>
+          ))}
+        </div>
+      </section>
     </main>
   );
 }
