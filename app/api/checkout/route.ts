@@ -1,6 +1,20 @@
 import { polarClient } from "@/lib/polar/client";
 import { polarEnv, productIdForPlan } from "@/lib/polar/env";
 import { createClient } from "@/lib/supabase/server";
+import { captureRouteError } from "@/lib/sentry";
+
+function checkoutFailed(extra?: Record<string, unknown>, cause?: unknown) {
+  captureRouteError("checkout_failed", extra, cause);
+  return Response.json(
+    {
+      error: {
+        code: "checkout_failed",
+        message: "Checkout could not start. Try Subscribe again in a minute.",
+      },
+    },
+    { status: 502 },
+  );
+}
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -35,15 +49,7 @@ export async function POST(request: Request) {
   const productId = productIdForPlan(plan);
   const polar = polarClient();
   if (!polar || !productId || !polarEnv.accessToken) {
-    return Response.json(
-      {
-        error: {
-          code: "checkout_failed",
-          message: "Checkout could not start. Try Subscribe again in a minute.",
-        },
-      },
-      { status: 502 },
-    );
+    return checkoutFailed({ reason: "polar_not_configured" });
   }
 
   const origin = new URL(request.url).origin;
@@ -55,26 +61,10 @@ export async function POST(request: Request) {
       successUrl: `${origin}/generate`,
     });
     if (!checkout.url) {
-      return Response.json(
-        {
-          error: {
-            code: "checkout_failed",
-            message: "Checkout could not start. Try Subscribe again in a minute.",
-          },
-        },
-        { status: 502 },
-      );
+      return checkoutFailed({ reason: "missing_checkout_url" });
     }
     return Response.json({ url: checkout.url });
-  } catch {
-    return Response.json(
-      {
-        error: {
-          code: "checkout_failed",
-          message: "Checkout could not start. Try Subscribe again in a minute.",
-        },
-      },
-      { status: 502 },
-    );
+  } catch (error) {
+    return checkoutFailed({ reason: "polar_checkout_throw" }, error);
   }
 }

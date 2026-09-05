@@ -1,6 +1,7 @@
 import { validateEvent, WebhookVerificationError } from "@polar-sh/sdk/webhooks";
 import { handlePolarEvent } from "@/lib/polar/webhook-handler";
 import { polarEnv } from "@/lib/polar/env";
+import { captureRouteError } from "@/lib/sentry";
 
 function polarSignedHeaders(request: Request): Record<string, string> {
   const raw = request.headers.get("webhook-signature") ?? "";
@@ -24,7 +25,10 @@ function polarSignedHeaders(request: Request): Record<string, string> {
 
 export async function POST(request: Request) {
   const secret = polarEnv.webhookSecret;
-  if (!secret) return Response.json({ code: "E1" }, { status: 401 });
+  if (!secret) {
+    captureRouteError("E1", { reason: "missing_webhook_secret" });
+    return Response.json({ code: "E1" }, { status: 401 });
+  }
 
   const body = Buffer.from(await request.arrayBuffer());
   let event: { id?: string; type: string; data?: unknown };
@@ -36,8 +40,10 @@ export async function POST(request: Request) {
     };
   } catch (error) {
     if (error instanceof WebhookVerificationError) {
+      captureRouteError("E2", { reason: "invalid_signature" }, error);
       return Response.json({ code: "E2" }, { status: 401 });
     }
+    captureRouteError("E3", { reason: "webhook_verify_other" }, error);
     return Response.json({ code: "E3" }, { status: 401 });
   }
 

@@ -13,15 +13,20 @@ import {
   type GenerateErrorCode,
 } from "@/lib/ai/types";
 import type { ProductDraft } from "@/lib/extract/types";
+import { captureRouteError } from "@/lib/sentry";
 
 export const maxDuration = 120;
 
 const TONES: BrandTone[] = ["direct", "playful", "premium"];
 
-function jsonError(code: GenerateErrorCode) {
+function jsonError(code: GenerateErrorCode, cause?: unknown) {
+  const status = GENERATE_STATUS[code];
+  if (status >= 500) {
+    captureRouteError(code, { status }, cause);
+  }
   return Response.json(
     { error: { code, message: GENERATE_MESSAGES[code] } },
-    { status: GENERATE_STATUS[code] },
+    { status },
   );
 }
 
@@ -100,7 +105,7 @@ export async function POST(request: Request) {
     }
     return Response.json({ posts, generationId });
   } catch (error) {
-    if (error instanceof GenerateError) return jsonError(error.code);
-    return jsonError("provider_error");
+    if (error instanceof GenerateError) return jsonError(error.code, error);
+    return jsonError("provider_error", error);
   }
 }
