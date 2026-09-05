@@ -84,21 +84,21 @@ body {
 }
 
 .label-card {
-  --label-notch: var(--space-2);
-  background: color-mix(in srgb, var(--kraft) 18%, var(--paper));
+  --label-notch: 0.625rem;
+  background: color-mix(in srgb, var(--kraft) 46%, var(--paper));
   color: var(--ink);
   border-radius: 0 0 var(--radius-md) var(--radius-md);
-  box-shadow: var(--shadow-lift);
-  padding-top: var(--label-notch);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 14%, transparent);
+  padding-top: calc(var(--label-notch) + var(--space-2));
   -webkit-mask-image: radial-gradient(
     circle at var(--label-notch) var(--label-notch),
     transparent var(--label-notch),
-    #000 calc(var(--label-notch) + 0.5px)
+    #000 calc(var(--label-notch) + 1px)
   );
   mask-image: radial-gradient(
     circle at var(--label-notch) var(--label-notch),
     transparent var(--label-notch),
-    #000 calc(var(--label-notch) + 0.5px)
+    #000 calc(var(--label-notch) + 1px)
   );
   -webkit-mask-size: calc(var(--label-notch) * 2) 100%;
   mask-size: calc(var(--label-notch) * 2) 100%;

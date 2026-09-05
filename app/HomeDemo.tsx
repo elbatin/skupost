@@ -176,7 +176,7 @@ export function HomeDemo() {
       </section>
 
       {posts && firstReel && !lockTeaser ? (
-        <div className="flex w-full flex-col gap-space-4 text-left [animation:home-reveal_240ms_ease-out]">
+        <div className="flex w-full flex-col gap-space-5 text-left [animation:home-reveal_240ms_ease-out]">
           <GenerationCards posts={posts} />
           {generationId ? (
             <Link href={`/p/${generationId}`} className="text-small underline">
@@ -187,7 +187,7 @@ export function HomeDemo() {
       ) : null}
 
       {lockTeaser && firstReel ? (
-        <div className="flex w-full flex-col gap-space-4 text-left [animation:home-reveal_240ms_ease-out]">
+        <div className="flex w-full flex-col gap-space-5 text-left [animation:home-reveal_240ms_ease-out]">
           <LabelCard sku="REEL 1">
             <p>{firstReel.hook}</p>
             <p className="mt-space-2">{firstReel.script}</p>

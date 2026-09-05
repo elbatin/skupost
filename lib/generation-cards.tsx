@@ -12,7 +12,7 @@ export function GenerationCards({
   const reels = skipFirstReel ? posts.reels.slice(1) : posts.reels;
   const reelOffset = skipFirstReel ? 1 : 0;
   return (
-    <div className="flex flex-col gap-space-4">
+    <div className="flex flex-col gap-space-5">
       {reels.map((reel, index) => (
         <LabelCard key={`reel-${index + reelOffset}`} sku={`REEL ${index + reelOffset + 1}`}>
           <p>{reel.hook}</p>
