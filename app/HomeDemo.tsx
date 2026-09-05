@@ -102,52 +102,81 @@ export function HomeDemo() {
   const lockTeaser = Boolean(posts && firstReel && !signedIn);
 
   return (
-    <div className="flex flex-col gap-space-8">
-      <section className="flex flex-col gap-space-5">
-        <h1 className="font-heading text-display font-bold">
-          Paste a product link. Get a week of posts.
+    <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-space-8 text-center">
+      <section className="flex min-h-[80vh] w-full flex-col items-center justify-center gap-space-5">
+        <h1 className="font-heading text-[1.75rem] font-bold leading-tight sm:text-h1 md:text-display">
+          Paste a product link.
+          <br />
+          Get a{" "}
+          <span className="relative inline-block text-signal">
+            week of posts
+            <svg
+              className="pointer-events-none absolute left-0 top-full mt-[-4px] h-[10px] w-full"
+              viewBox="0 0 170 30"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M2 9C32.8203 5.34032 108.769 -0.881146 166 3.51047"
+                stroke="currentColor"
+                strokeWidth="4"
+                strokeLinecap="round"
+                fill="none"
+              />
+            </svg>
+          </span>
+          .
         </h1>
         <p className="max-w-measure text-body">
           Skupost reads a public product page and writes Reels, carousel slides,
           Stories, captions, and ads. No images or video — text only.
         </p>
-        <form onSubmit={onGenerate} className="flex max-w-xl flex-col items-start gap-space-4">
-          <Input
-            id="product-link"
-            label="Product link"
-            variant="url"
-            value={link}
-            onChange={(event) => setLink(event.target.value)}
-            placeholder="https://"
-            required
-          />
+        <form
+          onSubmit={onGenerate}
+          className="flex w-full max-w-xl flex-col items-center gap-space-4 text-left"
+        >
+          <div className="w-full">
+            <Input
+              id="product-link"
+              label="Product link"
+              variant="url"
+              value={link}
+              onChange={(event) => setLink(event.target.value)}
+              placeholder="https://"
+              required
+            />
+          </div>
           <Button type="submit" variant="primary" loading={writing}>
             Generate posts
           </Button>
         </form>
         {error ? (
-          <ErrorState
-            body={error}
-            action={
-              showSignupCta ? (
-                <Link
-                  href="/login"
-                  className="inline-flex w-fit rounded-md border border-border-subtle px-space-4 py-space-2 text-body font-semibold"
-                >
-                  Sign up
-                </Link>
-              ) : (
-                <Link href="/generate" className="text-small underline">
-                  Enter the details by hand
-                </Link>
-              )
-            }
-          />
+          <div className="w-full text-left">
+            <ErrorState
+              body={error}
+              action={
+                showSignupCta ? (
+                  <Link
+                    href="/login"
+                    className="inline-flex w-fit rounded-md border border-border-subtle px-space-4 py-space-2 text-body font-semibold"
+                  >
+                    Sign up
+                  </Link>
+                ) : (
+                  <Link href="/generate" className="text-small underline">
+                    Enter the details by hand
+                  </Link>
+                )
+              }
+            />
+          </div>
         ) : null}
       </section>
 
       {posts && firstReel && !lockTeaser ? (
-        <div className="flex flex-col gap-space-4 [animation:home-reveal_240ms_ease-out]">
+        <div className="flex w-full flex-col gap-space-4 text-left [animation:home-reveal_240ms_ease-out]">
           <GenerationCards posts={posts} />
           {generationId ? (
             <Link href={`/p/${generationId}`} className="text-small underline">
@@ -158,7 +187,7 @@ export function HomeDemo() {
       ) : null}
 
       {lockTeaser && firstReel ? (
-        <div className="flex flex-col gap-space-4 [animation:home-reveal_240ms_ease-out]">
+        <div className="flex w-full flex-col gap-space-4 text-left [animation:home-reveal_240ms_ease-out]">
           <LabelCard sku="REEL 1">
             <p>{firstReel.hook}</p>
             <p className="mt-space-2">{firstReel.script}</p>
@@ -180,7 +209,7 @@ export function HomeDemo() {
         </div>
       ) : null}
 
-      <section className="flex flex-col gap-space-3">
+      <section className="flex w-full flex-col items-center gap-space-3">
         <p className="text-body">
           Starter is $29 for 30 generations each period. Pro is $79 for 150
           generations each period.

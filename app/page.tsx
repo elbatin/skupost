@@ -16,7 +16,7 @@ const jsonLd = {
 
 export default function HomePage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-space-8 px-space-6 py-space-8">
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-space-6 py-space-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
