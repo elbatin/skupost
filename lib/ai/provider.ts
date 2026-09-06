@@ -128,7 +128,7 @@ async function callSlot(
       signal: AbortSignal.timeout(input.attemptTimeoutMs),
     });
     if (!response.ok) {
-      console.info(
+      console.error(
         JSON.stringify({
           provider: slot.id,
           http_status: response.status,
@@ -144,10 +144,10 @@ async function callSlot(
   } catch (error) {
     const name = error instanceof Error ? error.name : "";
     if (name === "TimeoutError" || name === "AbortError") {
-      console.info(JSON.stringify({ provider: slot.id, outcome: "timeout" }));
+      console.error(JSON.stringify({ provider: slot.id, outcome: "timeout" }));
       return "timeout";
     }
-    console.info(JSON.stringify({ provider: slot.id, outcome: "fail", error: name }));
+    console.error(JSON.stringify({ provider: slot.id, outcome: "fail", error: name }));
     return "fail";
   }
 }

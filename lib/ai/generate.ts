@@ -1,5 +1,5 @@
 import { checkContentSafety, safetyRetryNote } from "@/lib/ai/content-safety";
-import { complete, estimateCostUsd } from "@/lib/ai/provider";
+import { complete } from "@/lib/ai/provider";
 import { STAGE_A_SYSTEM, stageAUser, stageBSystem, stageBUser } from "@/lib/ai/prompts";
 import { generationOutputSchema, stageASchema, type GenerationOutput, type StageAResult } from "@/lib/ai/schema";
 import { GenerateError, ProviderError, type BrandTone } from "@/lib/ai/types";
@@ -31,22 +31,6 @@ async function completeStage<T>(
       maxOutputTokens,
       attemptTimeoutMs: stage === "A" ? STAGE_A_ATTEMPT_MS : STAGE_B_ATTEMPT_MS,
     });
-    console.info(
-      JSON.stringify({
-        stage,
-        provider: result.provider,
-        model: result.model,
-        input_tokens: result.inputTokens,
-        output_tokens: result.outputTokens,
-        estimated_cost_usd: estimateCostUsd(
-          result.provider,
-          result.inputTokens,
-          result.outputTokens,
-        ),
-        attempts: result.attempts,
-        timed_out: result.timed_out,
-      }),
-    );
     try {
       const parsed = parseJson(result.text);
       const checked = schema.safeParse(parsed);
