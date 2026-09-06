@@ -82,6 +82,70 @@ export async function assertCanGenerate(): Promise<
   return { ok: true, userId: user.id, plan };
 }
 
+export type UsageSummary = {
+  used: number;
+  cap: number;
+  remaining: number;
+  kind: "free" | "starter" | "pro" | "inactive";
+};
+
+export async function getUsageSummary(): Promise<UsageSummary | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("plan, free_generations_used")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const plan = profile?.plan ?? "free";
+  const freeUsed = profile?.free_generations_used ?? 0;
+
+  if (plan === "free") {
+    return { used: freeUsed, cap: 3, remaining: Math.max(0, 3 - freeUsed), kind: "free" };
+  }
+
+  const { data: sub } = await supabase
+    .from("subscriptions")
+    .select("status, current_period_start, current_period_end, plan")
+    .eq("user_id", user.id)
+    .order("current_period_end", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!paidAccess(sub?.status ?? null, sub?.current_period_end ?? null)) {
+    return {
+      used: freeUsed,
+      cap: 3,
+      remaining: Math.max(0, 3 - freeUsed),
+      kind: "inactive",
+    };
+  }
+
+  const start = periodStart({
+    current_period_start: sub?.current_period_start ?? null,
+    current_period_end: sub?.current_period_end ?? null,
+  });
+  const { count } = await supabase
+    .from("generations")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id)
+    .gte("created_at", start.toISOString());
+
+  const used = count ?? 0;
+  const cap = plan === "pro" ? PRO_CAP : STARTER_CAP;
+  return {
+    used,
+    cap,
+    remaining: Math.max(0, cap - used),
+    kind: plan === "pro" ? "pro" : "starter",
+  };
+}
+
 export async function bumpFreeGeneration(userId: string): Promise<void> {
   const admin = polarAdmin();
   if (!admin) return;
