@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { LogOutButton } from "@/components/LogOutButton";
 import { PublicToggle } from "@/app/history/PublicToggle";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,10 +19,7 @@ export default async function HistoryPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-space-6 px-space-6 py-space-8">
-      <div className="flex items-baseline justify-between gap-space-4">
-        <h1 className="font-heading text-h1 font-bold">History</h1>
-        <LogOutButton />
-      </div>
+      <h1 className="font-heading text-h1 font-bold">History</h1>
       {!rows?.length ? (
         <EmptyState
           title="No saved posts yet"

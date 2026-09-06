@@ -12,7 +12,23 @@ import type { GenerationOutput } from "@/lib/ai/schema";
 import { CLAIM_STORAGE_KEY } from "@/lib/claim/storage";
 import { EXTRACT_MESSAGES, type ExtractErrorCode, type ProductDraft } from "@/lib/extract/types";
 import { GenerationCards } from "@/lib/generation-cards";
+import { Card } from "@/components/ui/Card";
 import { createClient } from "@/lib/supabase/client";
+
+const HOW_IT_WORKS = [
+  {
+    title: "1. Paste a link",
+    body: "Drop a public product page URL. Skupost reads the name, description, price, and brand.",
+  },
+  {
+    title: "2. We generate 13 posts",
+    body: "One run writes 3 Reels, 1 carousel, 5 Stories, 2 captions, and 2 ads. Text only.",
+  },
+  {
+    title: "3. Copy or share",
+    body: "Copy a card, or open the public page and send the link. Sign in to keep the run.",
+  },
+] as const;
 
 export function HomeDemo() {
   const [signedIn, setSignedIn] = useState(false);
@@ -175,6 +191,23 @@ export function HomeDemo() {
         ) : null}
       </section>
 
+      <section
+        aria-labelledby="how-heading"
+        className="flex w-full flex-col items-center gap-space-5"
+      >
+        <h2 id="how-heading" className="font-heading text-h2 font-semibold">
+          How it works
+        </h2>
+        <div className="flex w-full flex-col gap-space-4 text-left">
+          {HOW_IT_WORKS.map((step) => (
+            <Card key={step.title}>
+              <h3 className="font-heading text-h3 font-semibold">{step.title}</h3>
+              <p className="mt-space-2 text-body">{step.body}</p>
+            </Card>
+          ))}
+        </div>
+      </section>
+
       {posts && firstReel && !lockTeaser ? (
         <div className="flex w-full flex-col gap-space-5 text-left [animation:home-reveal_240ms_ease-out]">
           <GenerationCards posts={posts} />
@@ -208,16 +241,6 @@ export function HomeDemo() {
           </div>
         </div>
       ) : null}
-
-      <section className="flex w-full flex-col items-center gap-space-3">
-        <p className="text-body">
-          Starter is $29 for 30 generations each period. Pro is $79 for 150
-          generations each period.
-        </p>
-        <Link href="/pricing" className="text-small underline">
-          See full pricing
-        </Link>
-      </section>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { HomeDemo } from "@/app/HomeDemo";
 import { Card } from "@/components/ui/Card";
+import { PricingCards } from "@/components/PricingCards";
 import { UsageLine } from "@/components/UsageLine";
 import { HOME_FAQ } from "@/lib/home-faq";
 
@@ -45,6 +46,15 @@ export default function HomePage() {
         <UsageLine />
       </div>
       <HomeDemo />
+      <section
+        aria-labelledby="pricing-heading"
+        className="mt-space-8 flex w-full flex-col items-center gap-space-5 text-center"
+      >
+        <h2 id="pricing-heading" className="font-heading text-h2 font-semibold">
+          Pricing
+        </h2>
+        <PricingCards />
+      </section>
       <section
         aria-labelledby="faq-heading"
         className="mt-space-8 flex w-full flex-col items-center gap-space-5 text-center"
