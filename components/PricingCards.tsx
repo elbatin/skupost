@@ -2,32 +2,97 @@ import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { SubscribeButton } from "@/app/pricing/SubscribeButton";
 
+function CheckMark() {
+  return (
+    <span
+      className="mt-0.5 grid h-5 w-5 shrink-0 place-content-center rounded-full border border-signal text-signal"
+      aria-hidden="true"
+    >
+      <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none">
+        <path
+          d="M2.5 6.2 4.8 8.5 9.5 3.5"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
 export function PricingCards() {
   return (
     <div className="flex w-full flex-col gap-space-5">
-      <div className="grid w-full gap-space-5 sm:grid-cols-2">
-        <Card>
+      <div className="grid w-full items-stretch gap-space-5 sm:grid-cols-2">
+        <Card className="flex flex-col text-left">
           <h2 className="font-heading text-h2 font-semibold">Starter</h2>
-          <p className="mt-space-2 font-heading text-h1 font-bold">$29</p>
-          <p className="mt-space-2 text-small">30 generations each period.</p>
-          <ul className="mt-space-4 flex flex-col gap-space-2 text-small">
-            <li>13 text posts each run</li>
-            <li>No images or video</li>
-          </ul>
+          <p className="mt-space-2 text-small">
+            For sellers who need a week of posts from a product link.
+          </p>
+          <p className="mt-space-4 font-heading text-h1 font-bold">
+            $29
+            <span className="ml-space-1 text-small font-normal">/month</span>
+          </p>
           <div className="mt-space-5">
             <SubscribeButton plan="starter" variant="primary" />
           </div>
-        </Card>
-        <Card className="border-signal bg-[color-mix(in_srgb,var(--signal)_6%,var(--paper))]">
-          <h2 className="font-heading text-h2 font-semibold">Pro</h2>
-          <p className="mt-space-2 font-heading text-h1 font-bold">$79</p>
-          <p className="mt-space-2 text-small">150 generations each period.</p>
-          <p className="mt-space-4 text-small font-semibold">Everything in Starter, plus:</p>
-          <ul className="mt-space-2 flex flex-col gap-space-2 text-small">
-            <li>150 generations each period (Starter is 30)</li>
+          <ul className="mt-space-5 flex flex-col gap-space-3 text-small">
+            <li className="flex items-start gap-space-3">
+              <CheckMark />
+              30 generations each period
+            </li>
+            <li className="flex items-start gap-space-3">
+              <CheckMark />
+              13 text posts each run
+            </li>
+            <li className="flex items-start gap-space-3">
+              <CheckMark />
+              No images or video
+            </li>
           </ul>
+          <div className="mt-space-5 border-t border-border-subtle pt-space-4">
+            <p className="text-small font-semibold">Starter includes:</p>
+            <ul className="mt-space-3 flex flex-col gap-space-2 text-small">
+              <li>Reels, carousel, Stories, captions, and ads</li>
+              <li>Copy and share from the result page</li>
+            </ul>
+          </div>
+        </Card>
+        <Card className="flex flex-col border-signal bg-[color-mix(in_srgb,var(--signal)_8%,var(--paper))] text-left">
+          <h2 className="font-heading text-h2 font-semibold">Pro</h2>
+          <p className="mt-space-2 text-small">
+            For shops that generate more often in the same period.
+          </p>
+          <p className="mt-space-4 font-heading text-h1 font-bold">
+            $79
+            <span className="ml-space-1 text-small font-normal">/month</span>
+          </p>
           <div className="mt-space-5">
             <SubscribeButton plan="pro" variant="secondary" />
+          </div>
+          <ul className="mt-space-5 flex flex-col gap-space-3 text-small">
+            <li className="flex items-start gap-space-3">
+              <CheckMark />
+              150 generations each period
+            </li>
+            <li className="flex items-start gap-space-3">
+              <CheckMark />
+              13 text posts each run
+            </li>
+            <li className="flex items-start gap-space-3">
+              <CheckMark />
+              No images or video
+            </li>
+          </ul>
+          <div className="mt-space-5 border-t border-border-subtle pt-space-4">
+            <p className="text-small font-semibold">Everything in Starter, plus:</p>
+            <ul className="mt-space-3 flex flex-col gap-space-2 text-small">
+              <li className="flex items-start gap-space-3">
+                <CheckMark />
+                150 generations each period (Starter is 30)
+              </li>
+            </ul>
           </div>
         </Card>
       </div>
