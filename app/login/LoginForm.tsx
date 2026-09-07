@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/Input";
 import { createClient } from "@/lib/supabase/client";
 import { CLAIM_STORAGE_KEY } from "@/lib/claim/storage";
 import { CLAIM_UUID } from "@/lib/claim/types";
+import { safeNextPath } from "@/lib/auth/safe-next";
 
 function claimIdFromPage(): string | null {
   const params = new URLSearchParams(window.location.search);
@@ -13,6 +14,11 @@ function claimIdFromPage(): string | null {
   const stored = sessionStorage.getItem(CLAIM_STORAGE_KEY);
   if (stored && CLAIM_UUID.test(stored)) return stored;
   return null;
+}
+
+function nextFromPage(): string {
+  const params = new URLSearchParams(window.location.search);
+  return safeNextPath(params.get("next"));
 }
 
 export function LoginForm() {
@@ -33,7 +39,7 @@ export function LoginForm() {
       window.location.assign(`/p/${claimId}`);
       return;
     }
-    window.location.assign("/generate");
+    window.location.assign(nextFromPage());
   }
 
   async function onSubmit(event: FormEvent) {
@@ -73,6 +79,9 @@ export function LoginForm() {
       if (claimId) {
         callback.searchParams.set("claim", claimId);
         callback.searchParams.set("next", `/p/${claimId}`);
+      } else {
+        const next = nextFromPage();
+        if (next !== "/generate") callback.searchParams.set("next", next);
       }
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",

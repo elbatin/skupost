@@ -2,15 +2,15 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { claimAnonymousGeneration } from "@/lib/supabase/claim-generation";
 import { CLAIM_UUID } from "@/lib/claim/types";
+import { safeNextPath } from "@/lib/auth/safe-next";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
   const claim = searchParams.get("claim");
   const nextParam = searchParams.get("next");
-  const next =
-    nextParam ??
-    (claim && CLAIM_UUID.test(claim) ? `/p/${claim}` : "/generate");
+  const fallback = claim && CLAIM_UUID.test(claim) ? `/p/${claim}` : "/generate";
+  const next = safeNextPath(nextParam, fallback);
 
   if (code) {
     const supabase = await createClient();
