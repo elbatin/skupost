@@ -30,16 +30,29 @@ export default async function AdminPage() {
         <p className="max-w-measure text-body">Counts unavailable.</p>
       ) : (
         <>
-          <div className="grid gap-space-4 sm:grid-cols-2">
-            <StatCard label="Users" value={stats.users} />
-            <StatCard label="Free" value={stats.free} />
-            <StatCard label="Starter" value={stats.starter} />
-            <StatCard label="Pro" value={stats.pro} />
-            <StatCard label="Active subs" value={stats.activeSubs} />
-            <StatCard label="Gens 24h" value={stats.generations24h} />
-            <StatCard label="Gens 7d" value={stats.generations7d} />
-            <StatCard label="Demos 24h" value={stats.anonDemos24h} />
-          </div>
+          <section className="flex flex-col gap-space-4">
+            <h2 className="font-heading text-h2 font-semibold">Accounts</h2>
+            <div className="grid gap-space-4 sm:grid-cols-2">
+              <StatCard label="Users" value={stats.users} />
+              <StatCard label="Free" value={stats.free} />
+              <StatCard label="Starter" value={stats.starter} />
+              <StatCard label="Pro" value={stats.pro} />
+            </div>
+          </section>
+          <section className="flex flex-col gap-space-4">
+            <h2 className="font-heading text-h2 font-semibold">Usage</h2>
+            <div className="grid gap-space-4 sm:grid-cols-2">
+              <StatCard label="Gens 24h" value={stats.generations24h} />
+              <StatCard label="Gens 7d" value={stats.generations7d} />
+              <StatCard label="Demos 24h" value={stats.anonDemos24h} />
+            </div>
+          </section>
+          <section className="flex flex-col gap-space-4">
+            <h2 className="font-heading text-h2 font-semibold">Billing</h2>
+            <div className="grid gap-space-4 sm:grid-cols-2">
+              <StatCard label="Active subs" value={stats.activeSubs} />
+            </div>
+          </section>
           <section className="flex flex-col gap-space-4">
             <h2 className="font-heading text-h2 font-semibold">Recent subscribers</h2>
             {stats.recentSubs.length === 0 ? (

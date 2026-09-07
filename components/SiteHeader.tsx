@@ -11,7 +11,7 @@ export async function SiteHeader() {
   return (
     <header className="border-b border-border-subtle bg-paper">
       <nav
-        className="mx-auto flex w-full max-w-3xl items-center justify-between gap-space-4 px-space-6 py-space-4"
+        className="mx-auto flex w-full max-w-3xl items-center justify-between gap-space-4 px-space-6 py-space-5"
         aria-label="Main"
       >
         <Link href="/" className="font-heading text-h3 font-bold">

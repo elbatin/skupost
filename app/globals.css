@@ -39,8 +39,8 @@
   --font-sans: var(--font-body);
   --font-mono: var(--font-ibm-plex-mono);
 
-  --text-display: 2.5rem;
-  --text-display--line-height: 1.15;
+  --text-display: 3.25rem;
+  --text-display--line-height: 1.12;
   --text-h1: 2rem;
   --text-h1--line-height: 1.2;
   --text-h2: 1.5rem;
@@ -114,5 +114,12 @@ body {
   }
   to {
     opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-home-reveal,
+  [class*="home-reveal"] {
+    animation: none;
   }
 }

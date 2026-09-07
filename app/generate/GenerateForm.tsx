@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { CopyButton } from "@/components/ui/CopyButton";
+import { CopyToolbar } from "@/components/CopyToolbar";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Input } from "@/components/ui/Input";
 import { GENERATE_MESSAGES, type BrandTone, type GenerateErrorCode } from "@/lib/ai/types";
@@ -179,6 +180,13 @@ export function GenerateForm() {
             <option value="playful">Playful</option>
             <option value="premium">Premium</option>
           </select>
+          <p className="text-small">
+            {tone === "direct"
+              ? "Direct: short, plain lines. Say the benefit, then the ask."
+              : tone === "playful"
+                ? "Playful: a little wit. Keep the product the point."
+                : "Premium: calm, precise. Fewer words, more weight."}
+          </p>
           <Button type="button" loading={writing} onClick={onGeneratePosts}>
             {writing ? "Generating posts…" : "Generate posts"}
           </Button>
@@ -186,7 +194,8 @@ export function GenerateForm() {
       </Card>
 
       {posts ? (
-        <div className="flex flex-col gap-space-4">
+        <div className="flex flex-col gap-space-5">
+          <CopyToolbar posts={posts} />
           <GenerationCards posts={posts} />
           {generationId ? (
             <CopyButton

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PublicCopy } from "@/app/p/[id]/PublicCopy";
 import { GenerationCards } from "@/lib/generation-cards";
 import { generationOutputSchema } from "@/lib/ai/schema";
 import { getPublicGeneration } from "@/lib/supabase/public-generation";
@@ -27,6 +28,7 @@ export default async function PublicGenerationPage({
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-space-6 px-space-6 py-space-8">
       <h1 className="font-heading text-h1 font-bold">{title}</h1>
+      <PublicCopy posts={parsed.data} />
       <GenerationCards posts={parsed.data} />
       <p className="text-small">
         Made with{" "}
