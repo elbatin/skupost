@@ -2,7 +2,6 @@ import { HomeDemo } from "@/app/HomeDemo";
 import { Card } from "@/components/ui/Card";
 import { PricingCards } from "@/components/PricingCards";
 import { ShowcasePreview } from "@/components/ShowcasePreview";
-import { UsageLine } from "@/components/UsageLine";
 import { HOME_FAQ } from "@/lib/home-faq";
 
 const softwareJsonLd = {
@@ -59,9 +58,6 @@ export default function HomePage() {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
         />
-        <div className="mb-space-4 w-full text-center">
-          <UsageLine />
-        </div>
         <HomeDemo>
           <section className="mt-space-8 w-full">
             <ShowcasePreview />
