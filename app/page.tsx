@@ -90,31 +90,35 @@ export default function HomePage() {
         </section>
       </main>
       <section className="w-full bg-ink text-paper">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-space-4 px-space-6 py-space-8">
-          <p className="font-heading text-h2 font-semibold">Text only. No images or video.</p>
-          <p className="max-w-measure text-body">
-            Refund in the first 7 days — email hello@skupost.com.
-          </p>
-        </div>
-      </section>
-      <div className="mx-auto flex w-full max-w-3xl flex-col px-space-6 py-space-8">
-        <section
+        <div>
           aria-labelledby="faq-heading"
-          className="flex w-full flex-col items-center gap-space-5 text-center"
+          className="mx-auto flex w-full max-w-3xl flex-col items-center px-space-6 py-space-8 text-center"
         >
-          <h2 id="faq-heading" className="font-heading text-h2 font-semibold">
+          <p className="max-w-measure text-small text-paper/80">
+            Text only. No images or video. Refund in the first 7 days — email hello@skupost.com.
+          </p>
+          <p className="mt-space-6 font-mono text-mono-label uppercase tracking-[0.12em] text-paper/70">FAQ</p>
+          <h2 id="faq-heading" className="mt-space-3 font-heading text-h1 font-bold">
             Questions
           </h2>
-          <div className="flex w-full flex-col gap-space-4 text-left">
-            {HOME_FAQ.map((item) => (
-              <Card key={item.question}>
-                <h3 className="font-heading text-h3 font-semibold">{item.question}</h3>
-                <p className="mt-space-2 text-body">{item.answer}</p>
-              </Card>
+          <p className="mt-space-3 max-w-measure text-small text-paper/80">
+            How Skupost works, what it writes, and what it costs.
+          </p>
+          <ol className="mt-space-8 flex w-full flex-col gap-space-6 text-left">
+            {HOME_FAQ.map((item, index) => (
+              <li key={item.question} className="flex gap-space-4">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-paper/10 font-mono text-mono-label">
+                  {index + 1}
+                </span>
+                <div>
+                  <h3 className="font-heading text-h3 font-semibold">{item.question}</h3>
+                  <p className="mt-space-2 text-body text-paper/80">{item.answer}</p>
+                </div>
+              </li>
             ))}
-          </div>
-        </section>
-      </div>
+          </ol>
+        </div>
+      </section>
     </>
   );
 }

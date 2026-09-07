@@ -73,7 +73,9 @@ export function LoginForm() {
     setError(null);
     try {
       const supabase = createClient();
-      const origin = window.location.origin;
+      const origin = (
+        process.env.NEXT_PUBLIC_SITE_URL?.trim() || window.location.origin
+      ).replace(/\/$/, "");
       const claimId = claimIdFromPage();
       const callback = new URL("/auth/callback", origin);
       if (claimId) {
