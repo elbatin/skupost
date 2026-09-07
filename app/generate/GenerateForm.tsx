@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
+import { GeneratePostsButton, type GeneratePhase } from "@/components/ui/GeneratePostsButton";
 import { Card } from "@/components/ui/Card";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { CopyToolbar } from "@/components/CopyToolbar";
@@ -26,7 +27,7 @@ export function GenerateForm() {
   const [draft, setDraft] = useState<ProductDraft>(emptyDraft);
   const [tone, setTone] = useState<BrandTone>("direct");
   const [extracting, setExtracting] = useState(false);
-  const [writing, setWriting] = useState(false);
+  const [phase, setPhase] = useState<GeneratePhase>("idle");
   const [error, setError] = useState<string | null>(null);
   const [posts, setPosts] = useState<GenerationOutput | null>(null);
   const [generationId, setGenerationId] = useState<string | null>(null);
@@ -74,7 +75,7 @@ export function GenerateForm() {
       setError(GENERATE_MESSAGES.missing_name);
       return;
     }
-    setWriting(true);
+    setPhase("writing");
     setError(null);
     try {
       const response = await fetch("/api/generate", {
@@ -85,6 +86,7 @@ export function GenerateForm() {
       });
       if (response.status === 429) {
         setError(GENERATE_MESSAGES.rate_limited);
+        setPhase("idle");
         return;
       }
       const payload = (await response.json()) as {
@@ -94,14 +96,16 @@ export function GenerateForm() {
       };
       if (!response.ok || !payload.posts) {
         setError(payload.error?.message ?? GENERATE_MESSAGES.provider_error);
+        setPhase("idle");
         return;
       }
       setPosts(payload.posts);
       setGenerationId(payload.generationId ?? null);
+      setPhase("done");
+      window.setTimeout(() => setPhase("idle"), 400);
     } catch {
       setError(GENERATE_MESSAGES.provider_error);
-    } finally {
-      setWriting(false);
+      setPhase("idle");
     }
   }
 
@@ -187,9 +191,8 @@ export function GenerateForm() {
                 ? "Playful: a little wit. Keep the product the point."
                 : "Premium: calm, precise. Fewer words, more weight."}
           </p>
-          <Button type="button" loading={writing} onClick={onGeneratePosts}>
-            {writing ? "Generating posts…" : "Generate posts"}
-          </Button>
+          <GeneratePostsButton type="button" phase={phase} onClick={onGeneratePosts} />
+          {phase === "writing" ? <p className="text-small">Writing posts…</p> : null}
         </div>
       </Card>
 

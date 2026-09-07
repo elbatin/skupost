@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Button } from "@/components/ui/Button";
+import { AiBadge } from "@/components/AiBadge";
+import { GeneratePostsButton, type GeneratePhase } from "@/components/ui/GeneratePostsButton";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { CopyToolbar } from "@/components/CopyToolbar";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -18,7 +19,7 @@ import { createClient } from "@/lib/supabase/client";
 export function HomeDemo({ children }: { children?: ReactNode }) {
   const [signedIn, setSignedIn] = useState(false);
   const [link, setLink] = useState("");
-  const [writing, setWriting] = useState(false);
+  const [phase, setPhase] = useState<GeneratePhase>("idle");
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [posts, setPosts] = useState<GenerationOutput | null>(null);
@@ -39,7 +40,12 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
 
   async function onGenerate(event: FormEvent) {
     event.preventDefault();
-    setWriting(true);
+    if (!link.trim()) {
+      setError(EXTRACT_MESSAGES.invalid_url);
+      setErrorCode("invalid_url");
+      return;
+    }
+    setPhase("reading");
     setError(null);
     setErrorCode(null);
     setPosts(null);
@@ -54,6 +60,7 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
       if (extractResponse.status === 429) {
         setError(EXTRACT_MESSAGES.rate_limited);
         setErrorCode("rate_limited");
+        setPhase("idle");
         return;
       }
       const extractPayload = (await extractResponse.json()) as {
@@ -63,9 +70,11 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
       if (!extractResponse.ok || !extractPayload.product) {
         setError(extractPayload.error?.message ?? EXTRACT_MESSAGES.fetch_failed);
         setErrorCode(extractPayload.error?.code ?? "fetch_failed");
+        setPhase("idle");
         return;
       }
 
+      setPhase("writing");
       const generateResponse = await fetch("/api/generate", {
         method: "POST",
         credentials: "include",
@@ -80,6 +89,7 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
       if (!generateResponse.ok || !generatePayload.posts) {
         setError(generatePayload.error?.message ?? GENERATE_MESSAGES.provider_error);
         setErrorCode(generatePayload.error?.code ?? "provider_error");
+        setPhase("idle");
         return;
       }
 
@@ -89,11 +99,12 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
       if (id && !signedIn) {
         sessionStorage.setItem(CLAIM_STORAGE_KEY, id);
       }
+      setPhase("done");
+      window.setTimeout(() => setPhase("idle"), 400);
     } catch {
       setError(EXTRACT_MESSAGES.fetch_failed);
       setErrorCode("fetch_failed");
-    } finally {
-      setWriting(false);
+      setPhase("idle");
     }
   }
 
@@ -105,6 +116,7 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
   return (
       <div className="flex w-full flex-col items-center gap-space-8 text-center">
         <section className="flex min-h-[72vh] w-full flex-col items-center justify-center gap-space-6">
+          <AiBadge />
           <h1 className="font-heading text-[2rem] font-bold leading-tight sm:text-h1 md:text-display">
             Paste a product link.
             <br />
@@ -149,9 +161,12 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
                 required
               />
             </div>
-            <Button type="submit" variant="primary" loading={writing}>
-              Generate posts
-            </Button>
+            <GeneratePostsButton phase={phase} />
+            {phase === "reading" || phase === "writing" ? (
+              <p className="text-small">
+                {phase === "reading" ? "Reading product page…" : "Writing posts…"}
+              </p>
+            ) : null}
           </form>
           {error ? (
             <div className="w-full text-left">
