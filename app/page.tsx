@@ -98,7 +98,7 @@ export default function HomePage() {
         </section>
       </main>
       <section className="w-full bg-ink text-paper">
-        <div>
+        <div
           aria-labelledby="faq-heading"
           className="mx-auto flex w-full max-w-3xl flex-col items-center px-space-6 py-space-8 text-center"
         >

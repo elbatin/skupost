@@ -1,4 +1,4 @@
-import { polarClient } from "@/lib/polar/client";
+import { polarEnv, polarMode } from "@/lib/polar/env";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST() {
@@ -35,8 +35,8 @@ export async function POST() {
     );
   }
 
-  const polar = polarClient();
-  if (!polar) {
+  const token = polarEnv.accessToken;
+  if (!token) {
     return Response.json(
       {
         error: {
@@ -48,12 +48,24 @@ export async function POST() {
     );
   }
 
+  const host =
+    polarMode() === "production" ? "https://api.polar.sh" : "https://sandbox-api.polar.sh";
+
   try {
-    const session = await polar.customerSessions.create({ customerId });
-    const url =
-      session.customerPortalUrl ??
-      (session as { customer_portal_url?: string }).customer_portal_url;
-    if (!url) {
+    const response = await fetch(`${host}/v1/customer-sessions`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ customer_id: customerId }),
+    });
+    const payload = (await response.json()) as {
+      customer_portal_url?: string;
+      customerPortalUrl?: string;
+    };
+    const url = payload.customer_portal_url ?? payload.customerPortalUrl;
+    if (!response.ok || !url) {
       return Response.json(
         {
           error: {
