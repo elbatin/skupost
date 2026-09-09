@@ -20,8 +20,17 @@ export async function SiteHeader() {
         <div className="flex flex-wrap items-center justify-end gap-space-5">
           {user ? (
             <>
+              <Link href="/generate" className="text-small font-semibold">
+                Generate
+              </Link>
               <Link href="/history" className="text-small font-semibold">
                 History
+              </Link>
+              <Link href="/pricing" className="text-small font-semibold">
+                Pricing
+              </Link>
+              <Link href="/settings" className="text-small font-semibold">
+                Settings
               </Link>
               <LogOutButton />
             </>

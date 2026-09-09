@@ -222,6 +222,9 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
                 Open the full page
               </Link>
             ) : null}
+            <Link href="/generate" className="text-small underline">
+              Full editor
+            </Link>
           </div>
         ) : null}
       </div>

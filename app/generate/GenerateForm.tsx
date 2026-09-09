@@ -22,10 +22,10 @@ const emptyDraft: ProductDraft = {
   brand: null,
 };
 
-export function GenerateForm() {
+export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTone }) {
   const [link, setLink] = useState("");
   const [draft, setDraft] = useState<ProductDraft>(emptyDraft);
-  const [tone, setTone] = useState<BrandTone>("direct");
+  const [tone, setTone] = useState<BrandTone>(initialTone);
   const [extracting, setExtracting] = useState(false);
   const [phase, setPhase] = useState<GeneratePhase>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -191,6 +191,7 @@ export function GenerateForm() {
                 ? "Playful: a little wit. Keep the product the point."
                 : "Premium: calm, precise. Fewer words, more weight."}
           </p>
+          <p className="text-small">Default voice is on Settings.</p>
           <GeneratePostsButton type="button" phase={phase} onClick={onGeneratePosts} />
           {phase === "writing" ? <p className="text-small">Writing posts…</p> : null}
         </div>

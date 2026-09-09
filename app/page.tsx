@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { HomeDemo } from "@/app/HomeDemo";
 import { Card } from "@/components/ui/Card";
 import { PricingCards } from "@/components/PricingCards";
@@ -77,6 +78,13 @@ export default function HomePage() {
                 </Card>
               ))}
             </div>
+            <p className="text-small">
+              <Link href="/generate" className="underline">
+                Full editor
+              </Link>
+              {" — "}
+              more voice options and hand-entered details.
+            </p>
           </section>
         </HomeDemo>
         <section

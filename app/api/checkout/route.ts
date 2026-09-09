@@ -58,7 +58,7 @@ export async function POST(request: Request) {
       products: [productId],
       customerEmail: user.email,
       externalCustomerId: user.id,
-      successUrl: `${origin}/generate`,
+      successUrl: `${origin}/generate?paid=1`,
     });
     if (!checkout.url) {
       return checkoutFailed({ reason: "missing_checkout_url" });

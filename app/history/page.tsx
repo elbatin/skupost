@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { HistoryList } from "@/app/history/HistoryList";
@@ -33,6 +34,11 @@ export default async function HistoryPage() {
         <EmptyState
           title="No saved posts yet"
           body="Generate posts while signed in to see them here."
+          action={
+            <Link href="/generate" className="text-small font-semibold underline">
+              Generate posts
+            </Link>
+          }
         />
       ) : (
         <HistoryList rows={list} />
