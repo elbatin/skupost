@@ -33,7 +33,7 @@ export function ShowcasePreview() {
           <p className="mt-space-2">{second.script}</p>
         </LabelCard>
         <div className="pointer-events-none max-h-96 select-none overflow-hidden blur-[3px] opacity-80">
-          <GenerationCards posts={rest} />
+          <GenerationCards posts={rest} showCopy={false} />
         </div>
       </div>
     </section>
