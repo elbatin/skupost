@@ -14,10 +14,16 @@ export const polarEnv = {
   get mode(): PolarMode {
     return polarMode();
   },
+  get productionAccessToken(): string | undefined {
+    return optional(process.env.POLAR_ACCESS_TOKEN);
+  },
+  get sandboxAccessToken(): string | undefined {
+    return optional(process.env.POLAR_SANDBOX_ACCESS_TOKEN);
+  },
   get accessToken(): string | undefined {
     return polarMode() === "production"
-      ? optional(process.env.POLAR_ACCESS_TOKEN)
-      : optional(process.env.POLAR_SANDBOX_ACCESS_TOKEN);
+      ? polarEnv.productionAccessToken
+      : polarEnv.sandboxAccessToken;
   },
   get webhookSecret(): string | undefined {
     return polarMode() === "production"

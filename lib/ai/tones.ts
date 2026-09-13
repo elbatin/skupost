@@ -2,9 +2,9 @@ import type { BrandTone } from "@/lib/ai/types";
 
 export const TONE_BLOCKS: Record<BrandTone, string> = {
   direct:
-    "Short sentences. Lead with the benefit. No slang, no jokes, no filler. Speak as a shop owner who respects the buyer’s time.",
+    "Short, plain lines. State the benefit, then the ask. Max 2 sentences per card. No adjectives.",
   playful:
-    "Warm and specific, not chaotic. Light wit is fine; never mock the buyer. Second person. Still name the product and the next step.",
+    "Light wit, no emoji. Make the product human. A touch of humor but product stays center.",
   premium:
-    "Calm, precise, sensory. Name materials, fit, and craft. No hype words (amazing, revolutionary, must-have). No emoji.",
+    "Longer form, quality language. Surface craft and material detail. Reader already wants it — satisfy, don't sell.",
 };

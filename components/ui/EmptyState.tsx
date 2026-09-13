@@ -13,8 +13,8 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div className="flex flex-col gap-space-3">
-      <h2 className="font-heading text-h2 font-semibold text-ink">{title}</h2>
-      <p className="text-body text-ink">{body}</p>
+      <h2 className="font-heading text-h2 font-semibold text-ink break-words">{title}</h2>
+      {body ? <p className="text-body text-ink break-words">{body}</p> : null}
       {action}
     </div>
   );

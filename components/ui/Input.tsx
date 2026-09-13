@@ -6,7 +6,7 @@ type InputProps = {
   error?: string;
   label: string;
   id: string;
-} & Omit<InputHTMLAttributes<HTMLInputElement>, "type">;
+} & InputHTMLAttributes<HTMLInputElement>;
 
 export function Input({
   variant = "text",
@@ -14,6 +14,7 @@ export function Input({
   label,
   id,
   className,
+  type,
   ...props
 }: InputProps) {
   const errorId = `${id}-error`;
@@ -26,13 +27,13 @@ export function Input({
       </label>
       <input
         id={id}
-        type={isUrl ? "url" : "text"}
+        type={isUrl ? "url" : (type ?? "text")}
         inputMode={isUrl ? "url" : undefined}
         autoComplete={isUrl ? "url" : props.autoComplete}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         className={cn(
-          "rounded-sm border bg-paper px-space-3 py-space-2 text-body text-ink",
+          "w-full min-w-0 rounded-sm border bg-paper px-space-3 py-space-2 text-body text-ink",
           error ? "border-alert" : "border-border-subtle",
           className,
         )}

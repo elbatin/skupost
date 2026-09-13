@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { GeneratePostsButton, type GeneratePhase } from "@/components/ui/GeneratePostsButton";
 import { Card } from "@/components/ui/Card";
@@ -31,6 +31,7 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
   const [error, setError] = useState<string | null>(null);
   const [posts, setPosts] = useState<GenerationOutput | null>(null);
   const [generationId, setGenerationId] = useState<string | null>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
 
   function setField<K extends keyof ProductDraft>(key: K, value: string) {
     setDraft((current) => ({
@@ -54,10 +55,19 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
         setError(EXTRACT_MESSAGES.rate_limited);
         return;
       }
-      const payload = (await response.json()) as {
+      const raw = await response.text();
+      let payload: {
         product?: ProductDraft;
         error?: { code: ExtractErrorCode; message: string };
-      };
+      } = {};
+      if (raw.trim()) {
+        try {
+          payload = JSON.parse(raw) as typeof payload;
+        } catch {
+          setError(EXTRACT_MESSAGES.fetch_failed);
+          return;
+        }
+      }
       if (!response.ok || !payload.product) {
         setError(payload.error?.message ?? EXTRACT_MESSAGES.fetch_failed);
         return;
@@ -89,11 +99,21 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
         setPhase("idle");
         return;
       }
-      const payload = (await response.json()) as {
+      const raw = await response.text();
+      let payload: {
         posts?: GenerationOutput;
         generationId?: string | null;
         error?: { code: GenerateErrorCode; message: string };
-      };
+      } = {};
+      if (raw.trim()) {
+        try {
+          payload = JSON.parse(raw) as typeof payload;
+        } catch {
+          setError(GENERATE_MESSAGES.provider_error);
+          setPhase("idle");
+          return;
+        }
+      }
       if (!response.ok || !payload.posts) {
         setError(payload.error?.message ?? GENERATE_MESSAGES.provider_error);
         setPhase("idle");
@@ -102,7 +122,10 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
       setPosts(payload.posts);
       setGenerationId(payload.generationId ?? null);
       setPhase("done");
-      window.setTimeout(() => setPhase("idle"), 400);
+      window.setTimeout(() => {
+        setPhase("idle");
+        resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 50);
     } catch {
       setError(GENERATE_MESSAGES.provider_error);
       setPhase("idle");
@@ -110,7 +133,7 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
   }
 
   return (
-    <div className="flex flex-col gap-space-6">
+    <div className="flex min-w-0 flex-col gap-space-6">
       <form onSubmit={onFillFromLink} className="flex flex-col items-start gap-space-4">
         <Input
           id="product-link"
@@ -178,7 +201,7 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
             id="tone"
             value={tone}
             onChange={(event) => setTone(event.target.value as BrandTone)}
-            className="w-fit rounded-sm border border-border-subtle bg-paper px-space-3 py-space-2 text-body text-ink"
+            className="w-full max-w-full min-w-0 rounded-sm border border-border-subtle bg-paper px-space-3 py-space-2 text-body text-ink"
           >
             <option value="direct">Direct</option>
             <option value="playful">Playful</option>
@@ -198,15 +221,20 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
       </Card>
 
       {posts ? (
-        <div className="flex flex-col gap-space-5">
+        <div ref={resultsRef} className="flex min-w-0 flex-col gap-space-5">
           <CopyToolbar posts={posts} />
           <GenerationCards posts={posts} />
           {generationId ? (
-            <CopyButton
-              text={`${window.location.origin}/p/${generationId}`}
-              idleLabel="Copy link to share"
-              doneLabel="Copied"
-            />
+            <>
+              <CopyButton
+                text={`${window.location.origin}/p/${generationId}`}
+                idleLabel="Copy link to share"
+                doneLabel="Copied"
+              />
+              <a href={`/login?claim=${generationId}`} className="text-small underline">
+                Log in to claim these posts
+              </a>
+            </>
           ) : null}
         </div>
       ) : null}

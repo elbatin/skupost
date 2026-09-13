@@ -50,7 +50,7 @@ const HOW_IT_WORKS = [
 export default function HomePage() {
   return (
     <>
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-space-6 py-space-8">
+      <main className="mx-auto flex w-full min-w-0 max-w-3xl flex-1 flex-col px-space-6 py-space-8">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareJsonLd) }}

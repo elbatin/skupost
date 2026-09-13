@@ -9,7 +9,7 @@ export default async function HistoryPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) redirect("/login?next=/history");
 
   const { data: rows } = await supabase
     .from("generations")
@@ -28,15 +28,15 @@ export default async function HistoryPage() {
   });
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-space-6 px-space-6 py-space-8">
+    <main className="mx-auto flex w-full min-w-0 max-w-3xl flex-1 flex-col gap-space-6 px-space-6 py-space-8">
       <h1 className="font-heading text-h1 font-bold">History</h1>
       {!list.length ? (
         <EmptyState
-          title="No saved posts yet"
-          body="Generate posts while signed in to see them here."
+          title="No generations yet. Generate your first post →"
+          body=""
           action={
             <Link href="/generate" className="text-small font-semibold underline">
-              Generate posts
+              Generate your first post →
             </Link>
           }
         />

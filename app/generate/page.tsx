@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { GenerateForm } from "@/app/generate/GenerateForm";
 import { UsageLine } from "@/components/UsageLine";
 import { createClient } from "@/lib/supabase/server";
+import { getUserOrNull } from "@/lib/supabase/get-user";
 import type { BrandTone } from "@/lib/ai/types";
 
 export default async function GeneratePage({
@@ -10,10 +11,8 @@ export default async function GeneratePage({
   searchParams: Promise<{ paid?: string }>;
 }) {
   const { paid } = await searchParams;
+  const user = await getUserOrNull();
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
 
   if (paid === "1" && user) {
     const { data: latest } = await supabase
@@ -29,6 +28,7 @@ export default async function GeneratePage({
       .select("id", { count: "exact", head: true })
       .eq("user_id", user.id);
     if ((count ?? 0) > 0) redirect("/history");
+    redirect("/generate");
   }
 
   let initialTone: BrandTone = "direct";
@@ -45,7 +45,7 @@ export default async function GeneratePage({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-space-5 px-space-6 py-space-8">
+    <main className="mx-auto flex w-full min-w-0 max-w-3xl flex-1 flex-col gap-space-5 px-space-6 py-space-8">
       <div className="flex flex-col gap-space-3">
         <h1 className="font-heading text-h1 font-bold">Generate</h1>
         <UsageLine />

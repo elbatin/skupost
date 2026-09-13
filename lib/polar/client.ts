@@ -1,10 +1,14 @@
 import { Polar } from "@polar-sh/sdk";
-import { polarEnv, polarMode } from "@/lib/polar/env";
+import { polarEnv, polarMode, type PolarMode } from "@/lib/polar/env";
 
-export function polarClient(): Polar | null {
-  if (!polarEnv.accessToken) return null;
+export function polarClient(mode: PolarMode = polarMode()): Polar | null {
+  const token =
+    mode === "production"
+      ? polarEnv.productionAccessToken
+      : polarEnv.sandboxAccessToken;
+  if (!token) return null;
   return new Polar({
-    accessToken: polarEnv.accessToken,
-    server: polarMode() === "production" ? "production" : "sandbox",
+    accessToken: token,
+    server: mode === "production" ? "production" : "sandbox",
   });
 }

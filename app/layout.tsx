@@ -1,31 +1,13 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, IBM_Plex_Mono, Source_Sans_3 } from "next/font/google";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import "./globals.css";
 
 const siteUrl = "https://skupost.vercel.app";
 
-const display = Bricolage_Grotesque({
-  subsets: ["latin"],
-  weight: ["600", "700"],
-  display: "swap",
-  variable: "--font-display",
-});
-
-const body = Source_Sans_3({
-  subsets: ["latin"],
-  weight: ["400", "600"],
-  display: "swap",
-  variable: "--font-body",
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400"],
-  display: "swap",
-  variable: "--font-ibm-plex-mono",
-});
+const display = { variable: "--font-display" };
+const body = { variable: "--font-body" };
+const ibmPlexMono = { variable: "--font-ibm-plex-mono" };
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -52,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${display.variable} ${body.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-paper font-sans text-ink">
+      <body className="flex min-h-full min-w-0 flex-col overflow-x-hidden bg-paper font-sans text-ink">
         <SiteHeader />
         {children}
         <SiteFooter />
