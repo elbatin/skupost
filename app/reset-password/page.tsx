@@ -1,9 +1,10 @@
 import { ResetPasswordForm } from "@/app/reset-password/ResetPasswordForm";
+import { PageShell } from "@/components/PageShell";
 
 export default function ResetPasswordPage() {
   return (
-    <main className="flex w-full min-w-0 flex-1 flex-col items-center justify-center px-space-6 py-space-8">
+    <PageShell className="items-center justify-center">
       <ResetPasswordForm />
-    </main>
+    </PageShell>
   );
 }

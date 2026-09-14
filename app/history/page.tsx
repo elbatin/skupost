@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { HistoryList } from "@/app/history/HistoryList";
+import { PageShell } from "@/components/PageShell";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function HistoryPage() {
@@ -28,7 +29,7 @@ export default async function HistoryPage() {
   });
 
   return (
-    <main className="mx-auto flex w-full min-w-0 max-w-3xl flex-1 flex-col gap-space-6 px-space-6 py-space-8">
+    <PageShell>
       <h1 className="font-heading text-h1 font-bold">History</h1>
       {!list.length ? (
         <EmptyState
@@ -43,6 +44,6 @@ export default async function HistoryPage() {
       ) : (
         <HistoryList rows={list} />
       )}
-    </main>
+    </PageShell>
   );
 }

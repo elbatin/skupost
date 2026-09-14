@@ -1,3 +1,4 @@
+import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { CopyButton } from "@/components/ui/CopyButton";
@@ -28,7 +29,7 @@ function Swatch({
 
 export default function StyleguidePage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-space-8 px-space-6 py-space-8">
+    <PageShell>
       <header className="flex flex-col gap-space-3">
         <h1 className="font-heading text-h1 font-bold">Styleguide</h1>
         <p className="max-w-measure text-body">
@@ -193,6 +194,6 @@ export default function StyleguidePage() {
         <h2 className="font-heading text-h2 font-semibold">Copy</h2>
         <CopyButton text="Your tote already did the hard part." />
       </section>
-    </main>
+    </PageShell>
   );
 }

@@ -63,10 +63,21 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
         setPhase("idle");
         return;
       }
-      const extractPayload = (await extractResponse.json()) as {
+      const extractRaw = await extractResponse.text();
+      let extractPayload: {
         product?: ProductDraft;
         error?: { code: ExtractErrorCode; message: string };
-      };
+      } = {};
+      if (extractRaw.trim()) {
+        try {
+          extractPayload = JSON.parse(extractRaw) as typeof extractPayload;
+        } catch {
+          setError(EXTRACT_MESSAGES.fetch_failed);
+          setErrorCode("fetch_failed");
+          setPhase("idle");
+          return;
+        }
+      }
       if (!extractResponse.ok || !extractPayload.product) {
         setError(extractPayload.error?.message ?? EXTRACT_MESSAGES.fetch_failed);
         setErrorCode(extractPayload.error?.code ?? "fetch_failed");
@@ -81,11 +92,22 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ product: extractPayload.product, tone: "direct" }),
       });
-      const generatePayload = (await generateResponse.json()) as {
+      const generateRaw = await generateResponse.text();
+      let generatePayload: {
         posts?: GenerationOutput;
         generationId?: string | null;
         error?: { code: GenerateErrorCode; message: string };
-      };
+      } = {};
+      if (generateRaw.trim()) {
+        try {
+          generatePayload = JSON.parse(generateRaw) as typeof generatePayload;
+        } catch {
+          setError(GENERATE_MESSAGES.provider_error);
+          setErrorCode("provider_error");
+          setPhase("idle");
+          return;
+        }
+      }
       if (!generateResponse.ok || !generatePayload.posts) {
         setError(generatePayload.error?.message ?? GENERATE_MESSAGES.provider_error);
         setErrorCode(generatePayload.error?.code ?? "provider_error");
@@ -178,7 +200,7 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
                       href="/login"
                       className="inline-flex w-fit rounded-md border border-border-subtle px-space-4 py-space-2 text-body font-semibold"
                     >
-                      Sign up
+                      Log in
                     </Link>
                   ) : (
                     <Link href="/generate" className="text-small underline">
@@ -190,7 +212,7 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
             </div>
           ) : null}
         </section>
-        {children}
+        {phase === "idle" && !posts ? children : null}
         {posts && firstReel && lockTeaser ? (
           <div className="mt-space-8 flex w-full flex-col gap-space-5 text-left [animation:home-reveal_240ms_ease-out]">
             <LabelCard sku="REEL 1">
@@ -207,7 +229,7 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
                   href={loginHref}
                   className="inline-flex w-fit shrink-0 items-center justify-center rounded-md border border-border-subtle bg-transparent px-space-4 py-space-2 text-body font-semibold text-ink"
                 >
-                  Sign up to see all 13 posts
+                  Log in to claim these posts
                 </Link>
               </div>
             </div>

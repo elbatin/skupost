@@ -77,40 +77,52 @@ export function SettingsForm({
   }
 
   return (
-    <div className="flex max-w-md flex-col gap-space-6">
-      <div>
+    <div className="flex w-full min-w-0 flex-col">
+      <section className="flex flex-col gap-space-3">
+        <h2 className="font-heading text-h2 font-semibold">Account</h2>
         <p className="text-small font-semibold">Email</p>
-        <p className="mt-space-2 text-body">{email || "—"}</p>
-      </div>
-      <div>
+        <p className="text-body break-words">{email || "—"}</p>
+      </section>
+
+      <section className="mt-space-6 flex flex-col gap-space-3 border-t border-border-subtle pt-space-6">
+        <h2 className="font-heading text-h2 font-semibold">Subscription</h2>
         <p className="text-small font-semibold">Plan</p>
-        <p className="mt-space-2 text-body">{planLabel}</p>
-        <div className="mt-space-3">
-          <Button type="button" variant="secondary" loading={portalBusy} onClick={onPortal}>
-            Manage on Polar
-          </Button>
-        </div>
-      </div>
-      <form onSubmit={onSave} className="flex flex-col items-start gap-space-4">
-        <label htmlFor="brand-tone" className="text-small font-semibold">
-          Default voice
-        </label>
-        <select
-          id="brand-tone"
-          value={tone}
-          onChange={(event) => setTone(event.target.value as BrandTone)}
-          className="w-fit rounded-sm border border-border-subtle bg-paper px-space-3 py-space-2 text-body text-ink"
+        <p className="text-body">{planLabel}</p>
+        <Button
+          type="button"
+          variant="secondary"
+          loading={portalBusy}
+          onClick={onPortal}
+          className="w-full sm:w-fit"
         >
-          <option value="direct">Direct</option>
-          <option value="playful">Playful</option>
-          <option value="premium">Premium</option>
-        </select>
-        <Button type="submit" variant="secondary" loading={busy}>
-          Save voice
+          Manage on Polar
         </Button>
-      </form>
-      {message ? <p className="text-small">{message}</p> : null}
-      {error ? <p className="text-small text-alert">{error}</p> : null}
+      </section>
+
+      <section className="mt-space-6 border-t border-border-subtle pt-space-6">
+        <h2 className="font-heading text-h2 font-semibold">Preferences</h2>
+        <form onSubmit={onSave} className="mt-space-4 flex flex-col gap-space-4">
+          <label htmlFor="brand-tone" className="text-small font-semibold">
+            Default voice
+          </label>
+          <select
+            id="brand-tone"
+            value={tone}
+            onChange={(event) => setTone(event.target.value as BrandTone)}
+            className="w-full rounded-sm border border-border-subtle bg-paper px-space-3 py-space-2 text-body text-ink"
+          >
+            <option value="direct">Direct</option>
+            <option value="playful">Playful</option>
+            <option value="premium">Premium</option>
+          </select>
+          <Button type="submit" variant="secondary" loading={busy} className="w-full sm:w-fit">
+            Save voice
+          </Button>
+        </form>
+      </section>
+
+      {message ? <p className="mt-space-4 text-small">{message}</p> : null}
+      {error ? <p className="mt-space-4 text-small text-alert">{error}</p> : null}
     </div>
   );
 }

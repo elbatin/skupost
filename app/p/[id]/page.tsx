@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PublicCopy } from "@/app/p/[id]/PublicCopy";
+import { PageShell } from "@/components/PageShell";
 import { GenerationCards } from "@/lib/generation-cards";
 import { generationOutputSchema } from "@/lib/ai/schema";
 import { getPublicGeneration } from "@/lib/supabase/public-generation";
@@ -26,7 +27,7 @@ export default async function PublicGenerationPage({
   const title = product?.title?.trim() || "Posts";
 
   return (
-    <main className="mx-auto flex w-full min-w-0 max-w-3xl flex-1 flex-col gap-space-6 px-space-6 py-space-8">
+    <PageShell>
       <h1 className="font-heading text-h1 font-bold">{title}</h1>
       <PublicCopy posts={parsed.data} />
       <GenerationCards posts={parsed.data} />
@@ -36,6 +37,6 @@ export default async function PublicGenerationPage({
           Skupost
         </Link>
       </p>
-    </main>
+    </PageShell>
   );
 }

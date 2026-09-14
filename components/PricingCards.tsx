@@ -74,15 +74,15 @@ export function PricingCards() {
           <ul className="mt-space-5 flex flex-col gap-space-3 text-small">
             <li className="flex items-start gap-space-3">
               <CheckMark />
-              150 generations each period
+              150 generations/period (5× more than Starter)
             </li>
             <li className="flex items-start gap-space-3">
               <CheckMark />
-              13 text posts each run
+              Priority for high-volume sellers
             </li>
             <li className="flex items-start gap-space-3">
               <CheckMark />
-              No images or video
+              Same 13 posts per run, more runs
             </li>
           </ul>
           <div className="mt-space-5 border-t border-border-subtle pt-space-4">

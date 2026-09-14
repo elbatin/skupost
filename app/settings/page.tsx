@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { SettingsForm } from "@/app/settings/SettingsForm";
+import { PageShell } from "@/components/PageShell";
 import { createClient } from "@/lib/supabase/server";
 import type { BrandTone } from "@/lib/ai/types";
 
@@ -21,16 +22,16 @@ export default async function SettingsPage() {
     tone === "playful" || tone === "premium" ? tone : "direct";
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-space-6 px-space-6 py-space-8">
+    <PageShell>
       <h1 className="font-heading text-h1 font-bold">Settings</h1>
       <p className="max-w-measure text-small">
-        Default voice is used on Generate. Change it here, then Save voice.
+        Account, plan, and the default voice used on Generate.
       </p>
       <SettingsForm
         email={profile?.email ?? user.email ?? ""}
         plan={profile?.plan ?? "free"}
         initialTone={safeTone}
       />
-    </main>
+    </PageShell>
   );
 }

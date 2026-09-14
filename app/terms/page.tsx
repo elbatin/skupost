@@ -1,6 +1,8 @@
+import { PageShell } from "@/components/PageShell";
+
 export default function TermsPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-space-6 px-space-6 py-space-8">
+    <PageShell>
       <h1 className="font-heading text-h1 font-bold">Terms</h1>
       <p className="max-w-measure text-small">Last updated: 5 September 2026</p>
 
@@ -63,6 +65,6 @@ export default function TermsPage() {
           .
         </p>
       </section>
-    </main>
+    </PageShell>
   );
 }

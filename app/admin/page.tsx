@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { Card } from "@/components/ui/Card";
+import { PageShell } from "@/components/PageShell";
 import { requireAdmin } from "@/lib/admin/guard";
 import { getAdminStats } from "@/lib/admin/stats";
 
@@ -31,7 +32,7 @@ export default async function AdminPage() {
   const stats = await getAdminStats();
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-space-8 px-space-6 py-space-8">
+    <PageShell>
       <div>
         <h1 className="font-heading text-h1 font-bold">Sales overview</h1>
         <p className="mt-space-2 max-w-measure text-small text-ink/70">
@@ -101,6 +102,6 @@ export default async function AdminPage() {
           </div>
         </>
       )}
-    </main>
+    </PageShell>
   );
 }

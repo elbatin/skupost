@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { GenerateForm } from "@/app/generate/GenerateForm";
+import { PageShell } from "@/components/PageShell";
 import { UsageLine } from "@/components/UsageLine";
 import { createClient } from "@/lib/supabase/server";
 import { getUserOrNull } from "@/lib/supabase/get-user";
@@ -45,7 +46,7 @@ export default async function GeneratePage({
   }
 
   return (
-    <main className="mx-auto flex w-full min-w-0 max-w-3xl flex-1 flex-col gap-space-5 px-space-6 py-space-8">
+    <PageShell>
       <div className="flex flex-col gap-space-3">
         <h1 className="font-heading text-h1 font-bold">Generate</h1>
         <UsageLine />
@@ -54,6 +55,6 @@ export default async function GeneratePage({
         Paste a product link to fill the details, or enter them by hand.
       </p>
       <GenerateForm initialTone={initialTone} />
-    </main>
+    </PageShell>
   );
 }

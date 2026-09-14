@@ -1,9 +1,10 @@
 import { LoginForm } from "@/app/login/LoginForm";
+import { PageShell } from "@/components/PageShell";
 
 export default function LoginPage() {
   return (
-    <main className="flex w-full min-h-[70vh] min-w-0 flex-1 flex-col items-center justify-center px-space-6 py-space-8">
+    <PageShell className="items-center justify-center">
       <LoginForm />
-    </main>
+    </PageShell>
   );
 }

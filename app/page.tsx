@@ -63,30 +63,30 @@ export default function HomePage() {
           <section className="mt-space-8 w-full">
             <ShowcasePreview />
           </section>
-          <section
-            aria-labelledby="how-heading"
-            className="mt-space-8 flex w-full flex-col items-center gap-space-5 text-center"
-          >
-            <h2 id="how-heading" className="font-heading text-h2 font-semibold">
-              How it works
-            </h2>
-            <div className="flex w-full flex-col gap-space-4 text-left">
-              {HOW_IT_WORKS.map((step) => (
-                <Card key={step.title}>
-                  <h3 className="font-heading text-h3 font-semibold">{step.title}</h3>
-                  <p className="mt-space-2 text-body">{step.body}</p>
-                </Card>
-              ))}
-            </div>
-            <p className="text-small">
-              <Link href="/generate" className="underline">
-                Full editor
-              </Link>
-              {" — "}
-              more voice options and hand-entered details.
-            </p>
-          </section>
         </HomeDemo>
+        <section
+          aria-labelledby="how-heading"
+          className="mt-space-8 flex w-full flex-col items-center gap-space-5 text-center"
+        >
+          <h2 id="how-heading" className="font-heading text-h2 font-semibold">
+            How it works
+          </h2>
+          <div className="flex w-full flex-col gap-space-4 text-left">
+            {HOW_IT_WORKS.map((step) => (
+              <Card key={step.title}>
+                <h3 className="font-heading text-h3 font-semibold">{step.title}</h3>
+                <p className="mt-space-2 text-body">{step.body}</p>
+              </Card>
+            ))}
+          </div>
+          <p className="text-small">
+            <Link href="/generate" className="underline">
+              Full editor
+            </Link>
+            {" — "}
+            more voice options and hand-entered details.
+          </p>
+        </section>
         <section
           aria-labelledby="pricing-heading"
           className="mt-space-8 flex w-full flex-col items-center gap-space-5 text-center"

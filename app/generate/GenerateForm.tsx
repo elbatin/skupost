@@ -31,6 +31,7 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
   const [error, setError] = useState<string | null>(null);
   const [posts, setPosts] = useState<GenerationOutput | null>(null);
   const [generationId, setGenerationId] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
 
   function setField<K extends keyof ProductDraft>(key: K, value: string) {
@@ -73,6 +74,7 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
         return;
       }
       setDraft(payload.product);
+      setDetailsOpen(true);
     } catch {
       setError(EXTRACT_MESSAGES.fetch_failed);
     } finally {
@@ -134,7 +136,7 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
 
   return (
     <div className="flex min-w-0 flex-col gap-space-6">
-      <form onSubmit={onFillFromLink} className="flex flex-col items-start gap-space-4">
+      <form onSubmit={onFillFromLink} className="flex w-full flex-col gap-space-4">
         <Input
           id="product-link"
           variant="url"
@@ -143,82 +145,101 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
           onChange={(event) => setLink(event.target.value)}
           placeholder="https://"
         />
-        <Button type="submit" variant="secondary" loading={extracting}>
+        <Button type="submit" variant="primary" fullWidth loading={extracting}>
           {extracting ? "Filling…" : "Fill from link"}
         </Button>
       </form>
 
       {error ? <ErrorState title="Could not finish that step" body={error} /> : null}
 
-      <Card>
-        <h2 className="font-heading text-h2 font-semibold">Product details</h2>
-        <p className="mt-space-2 max-w-measure text-small">
-          Paste a link and press Fill from link, or type the details by hand.
-        </p>
-        <div className="mt-space-5 flex flex-col gap-space-4">
-          <Input
-            id="title"
-            label="Product name"
-            value={draft.title}
-            onChange={(event) => setField("title", event.target.value)}
-            required
-          />
-          <Input
-            id="description"
-            label="Description"
-            value={draft.description ?? ""}
-            onChange={(event) => setField("description", event.target.value)}
-          />
-          <Input
-            id="price"
-            label="Price"
-            value={draft.price ?? ""}
-            onChange={(event) => setField("price", event.target.value)}
-          />
-          <Input
-            id="currency"
-            label="Currency"
-            value={draft.currency ?? ""}
-            onChange={(event) => setField("currency", event.target.value)}
-          />
-          <Input
-            id="image_url"
-            variant="url"
-            label="Image link"
-            value={draft.image_url ?? ""}
-            onChange={(event) => setField("image_url", event.target.value)}
-          />
-          <Input
-            id="brand"
-            label="Brand"
-            value={draft.brand ?? ""}
-            onChange={(event) => setField("brand", event.target.value)}
-          />
-          <label htmlFor="tone" className="text-small font-semibold text-ink">
-            Voice
-          </label>
-          <select
-            id="tone"
-            value={tone}
-            onChange={(event) => setTone(event.target.value as BrandTone)}
-            className="w-full max-w-full min-w-0 rounded-sm border border-border-subtle bg-paper px-space-3 py-space-2 text-body text-ink"
-          >
-            <option value="direct">Direct</option>
-            <option value="playful">Playful</option>
-            <option value="premium">Premium</option>
-          </select>
-          <p className="text-small">
-            {tone === "direct"
-              ? "Direct: short, plain lines. Say the benefit, then the ask."
-              : tone === "playful"
-                ? "Playful: a little wit. Keep the product the point."
-                : "Premium: calm, precise. Fewer words, more weight."}
+      <button
+        type="button"
+        className="w-fit text-small font-semibold underline"
+        onClick={() => setDetailsOpen((open) => !open)}
+        aria-expanded={detailsOpen}
+      >
+        {detailsOpen ? "Hide details" : "Enter details by hand"}
+      </button>
+
+      {detailsOpen ? (
+        <Card>
+          <h2 className="font-heading text-h2 font-semibold">Product details</h2>
+          <p className="mt-space-2 max-w-measure text-small">
+            Edit what we filled from the link, or type the details by hand.
           </p>
-          <p className="text-small">Default voice is on Settings.</p>
-          <GeneratePostsButton type="button" phase={phase} onClick={onGeneratePosts} />
-          {phase === "writing" ? <p className="text-small">Writing posts…</p> : null}
-        </div>
-      </Card>
+          <div className="mt-space-5 flex flex-col gap-space-4">
+            <Input
+              id="title"
+              label="Product name"
+              value={draft.title}
+              onChange={(event) => setField("title", event.target.value)}
+              required
+            />
+            <Input
+              id="description"
+              label="Description"
+              value={draft.description ?? ""}
+              onChange={(event) => setField("description", event.target.value)}
+            />
+            <Input
+              id="price"
+              label="Price"
+              value={draft.price ?? ""}
+              onChange={(event) => setField("price", event.target.value)}
+            />
+            <Input
+              id="currency"
+              label="Currency"
+              value={draft.currency ?? ""}
+              onChange={(event) => setField("currency", event.target.value)}
+            />
+            <Input
+              id="image_url"
+              variant="url"
+              label="Image link"
+              value={draft.image_url ?? ""}
+              onChange={(event) => setField("image_url", event.target.value)}
+            />
+            <Input
+              id="brand"
+              label="Brand"
+              value={draft.brand ?? ""}
+              onChange={(event) => setField("brand", event.target.value)}
+            />
+          </div>
+        </Card>
+      ) : null}
+
+      <div className="flex flex-col gap-space-4">
+        <label htmlFor="tone" className="text-small font-semibold text-ink">
+          Voice
+        </label>
+        <select
+          id="tone"
+          value={tone}
+          onChange={(event) => setTone(event.target.value as BrandTone)}
+          className="w-full max-w-full min-w-0 rounded-sm border border-border-subtle bg-paper px-space-3 py-space-2 text-body text-ink"
+        >
+          <option value="direct">Direct</option>
+          <option value="playful">Playful</option>
+          <option value="premium">Premium</option>
+        </select>
+        <p className="text-small">
+          {tone === "direct"
+            ? "Direct: short, plain lines. Say the benefit, then the ask."
+            : tone === "playful"
+              ? "Playful: a little wit. Keep the product the point."
+              : "Premium: calm, precise. Fewer words, more weight."}
+        </p>
+        <p className="text-small">Default voice is on Settings.</p>
+        <GeneratePostsButton
+          type="button"
+          phase={phase}
+          onClick={onGeneratePosts}
+          className="w-full"
+        />
+        {phase === "writing" ? <p className="text-small">Writing posts…</p> : null}
+      </div>
 
       {posts ? (
         <div ref={resultsRef} className="flex min-w-0 flex-col gap-space-5">

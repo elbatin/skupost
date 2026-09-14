@@ -9,6 +9,7 @@ type GeneratePostsButtonProps = {
   disabled?: boolean;
   type?: "button" | "submit";
   onClick?: () => void;
+  className?: string;
 };
 
 export function GeneratePostsButton({
@@ -16,6 +17,7 @@ export function GeneratePostsButton({
   disabled,
   type = "submit",
   onClick,
+  className,
 }: GeneratePostsButtonProps) {
   const busy = phase === "reading" || phase === "writing";
   const done = phase === "done";
@@ -36,8 +38,9 @@ export function GeneratePostsButton({
       aria-busy={busy || undefined}
       aria-live="polite"
       className={cn(
-        "relative inline-flex w-fit min-w-44 shrink-0 items-center justify-center overflow-hidden rounded-md px-space-4 py-space-2 text-body font-semibold text-paper",
+        "relative inline-flex w-full min-w-0 shrink-0 items-center justify-center overflow-hidden rounded-md px-space-4 py-space-2 text-body font-semibold text-paper sm:w-fit sm:min-w-44",
         "bg-signal disabled:opacity-100",
+        className,
       )}
     >
       {busy ? (
