@@ -22,3 +22,5 @@ export const CLAIM_STATUS: Record<ClaimErrorCode, number> = {
 
 export const CLAIM_UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Residual: UUID + owner-null claim is guessable; HMAC/TTL not added to keep ?claim= login working. */

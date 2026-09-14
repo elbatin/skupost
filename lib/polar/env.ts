@@ -26,6 +26,7 @@ export const polarEnv = {
       : polarEnv.sandboxAccessToken;
   },
   get webhookSecret(): string | undefined {
+    // Dashboard-only Polar webhook secret. Do not invent one; verifyEvent already uses this.
     return polarMode() === "production"
       ? optional(process.env.POLAR_WEBHOOK_SECRET)
       : optional(process.env.POLAR_SANDBOX_WEBHOOK_SECRET);

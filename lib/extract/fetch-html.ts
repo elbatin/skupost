@@ -5,6 +5,7 @@ import {
   assertPublicHostname,
   isBlockedAddress,
   parsePublicHttpUrl,
+  resolvePublicAddresses,
 } from "@/lib/extract/ssrf";
 
 const MAX_BYTES = 2_097_152;
@@ -84,6 +85,7 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
   const deadline = AbortSignal.timeout(TIMEOUT_MS);
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    await resolvePublicAddresses(current.hostname);
     let response: Response;
     try {
       response = (await undiciFetch(current, {

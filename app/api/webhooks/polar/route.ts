@@ -24,6 +24,7 @@ function polarSignedHeaders(request: Request): Record<string, string> {
 }
 
 export async function POST(request: Request) {
+  // Signature-verified Polar webhook — do not apply cookie CSRF / Origin checks.
   const secret = polarEnv.webhookSecret;
   if (!secret) {
     captureRouteError("E1", { reason: "missing_webhook_secret" });

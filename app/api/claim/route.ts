@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { claimAnonymousGeneration } from "@/lib/supabase/claim-generation";
+import { csrfRejected, sameOriginMutatingRequest } from "@/lib/http/csrf";
 import {
   CLAIM_MESSAGES,
   CLAIM_STATUS,
@@ -15,6 +16,7 @@ function jsonError(code: ClaimErrorCode) {
 }
 
 export async function POST(request: Request) {
+  if (!sameOriginMutatingRequest(request)) return csrfRejected();
   const supabase = await createClient();
   const {
     data: { user },

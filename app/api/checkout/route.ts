@@ -2,6 +2,8 @@ import { polarClient } from "@/lib/polar/client";
 import { polarEnv, productIdForPlan } from "@/lib/polar/env";
 import { createClient } from "@/lib/supabase/server";
 import { captureRouteError } from "@/lib/sentry";
+import { csrfRejected, sameOriginMutatingRequest } from "@/lib/http/csrf";
+import { publicSiteOrigin } from "@/lib/http/site-url";
 
 function checkoutFailed(extra?: Record<string, unknown>, cause?: unknown) {
   captureRouteError("checkout_failed", extra, cause);
@@ -17,6 +19,7 @@ function checkoutFailed(extra?: Record<string, unknown>, cause?: unknown) {
 }
 
 export async function POST(request: Request) {
+  if (!sameOriginMutatingRequest(request)) return csrfRejected();
   const supabase = await createClient();
   const {
     data: { user },
@@ -52,7 +55,7 @@ export async function POST(request: Request) {
     return checkoutFailed({ reason: "polar_not_configured" });
   }
 
-  const origin = new URL(request.url).origin;
+  const origin = publicSiteOrigin(request);
   try {
     const checkout = await polar.checkouts.create({
       products: [productId],

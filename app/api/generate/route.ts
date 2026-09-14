@@ -1,5 +1,6 @@
 import { generatePosts } from "@/lib/ai/generate";
 import { allowGenerate, clientIp, generateLimitConfigured } from "@/lib/ai/rate-limit";
+import { csrfRejected, sameOriginMutatingRequest } from "@/lib/http/csrf";
 import { persistGenerationIfSignedIn } from "@/lib/supabase/persist-generation";
 import { persistAnonymousGeneration } from "@/lib/supabase/persist-anonymous-generation";
 import { hashClientIp, ipHasDemoInWindow, recordAnonDemo } from "@/lib/supabase/anon-demos";
@@ -47,6 +48,7 @@ function asProduct(value: unknown): ProductDraft | null {
 }
 
 export async function POST(request: Request) {
+  if (!sameOriginMutatingRequest(request)) return csrfRejected();
   if (!generateLimitConfigured()) return jsonError("not_configured");
   const ip = clientIp(request);
   const allowed = await allowGenerate(ip);

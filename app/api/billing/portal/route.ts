@@ -2,6 +2,7 @@ import { Polar } from "@polar-sh/sdk";
 import { polarClient } from "@/lib/polar/client";
 import { polarEnv, polarMode, type PolarMode } from "@/lib/polar/env";
 import { createClient } from "@/lib/supabase/server";
+import { csrfRejected, sameOriginMutatingRequest } from "@/lib/http/csrf";
 
 function portalUnavailable(status = 502) {
   return Response.json(
@@ -69,7 +70,8 @@ async function openSession(
   return null;
 }
 
-export async function POST() {
+export async function POST(request: Request) {
+  if (!sameOriginMutatingRequest(request)) return csrfRejected();
   const supabase = await createClient();
   const {
     data: { user },

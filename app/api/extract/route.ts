@@ -1,4 +1,6 @@
 import { extractProduct } from "@/lib/extract";
+import { allowExtract, clientIp, generateLimitConfigured } from "@/lib/ai/rate-limit";
+import { csrfRejected, sameOriginMutatingRequest } from "@/lib/http/csrf";
 import {
   EXTRACT_MESSAGES,
   EXTRACT_STATUS,
@@ -14,6 +16,21 @@ function jsonError(code: ExtractErrorCode) {
 }
 
 export async function POST(request: Request) {
+  if (!sameOriginMutatingRequest(request)) return csrfRejected();
+  if (!generateLimitConfigured()) {
+    return Response.json(
+      { error: { code: "not_configured", message: "Extract is temporarily unavailable." } },
+      { status: 503 },
+    );
+  }
+  const allowed = await allowExtract(clientIp(request));
+  if (!allowed) {
+    return Response.json(
+      { error: { code: "rate_limited", message: "Too many extract requests. Try again later." } },
+      { status: 429 },
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();

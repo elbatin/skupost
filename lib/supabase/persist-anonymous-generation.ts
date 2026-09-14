@@ -66,6 +66,7 @@ export async function persistAnonymousGeneration(input: {
       model: input.model,
       input_hash: inputHash(input.product, input.tone),
       output: input.posts,
+      is_public: true,
     })
     .select("id")
     .single();

@@ -82,6 +82,7 @@ export async function persistGenerationIfSignedIn(input: {
       model: input.model,
       input_hash: hash,
       output: input.posts,
+      is_public: false,
     })
     .select("id")
     .single();

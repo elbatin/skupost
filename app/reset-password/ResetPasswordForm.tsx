@@ -22,7 +22,7 @@ export function ResetPasswordForm() {
       ).replace(/\/$/, "");
       const supabase = createClient();
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: origin,
+        redirectTo: `${origin}/update-password`,
       });
       if (resetError) {
         setError("Could not send a reset link. Try again.");

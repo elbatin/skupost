@@ -9,6 +9,11 @@ function adminEmail(): string | null {
   return value || null;
 }
 
+function adminUserId(): string | null {
+  const value = process.env.ADMIN_USER_ID?.trim();
+  return value || null;
+}
+
 export async function requireAdmin(): Promise<AdminGate> {
   const supabase = await createClient();
   const {
@@ -17,8 +22,11 @@ export async function requireAdmin(): Promise<AdminGate> {
   const email = user?.email?.trim().toLowerCase();
   if (!user || !email) return { ok: false, kind: "unauthenticated" };
 
-  const allowed = adminEmail();
-  if (!allowed || email !== allowed) return { ok: false, kind: "forbidden" };
+  const allowedEmail = adminEmail();
+  const allowedId = adminUserId();
+  const emailOk = Boolean(allowedEmail && email === allowedEmail);
+  const idOk = Boolean(allowedId && user.id === allowedId);
+  if (!emailOk && !idOk) return { ok: false, kind: "forbidden" };
 
   return { ok: true, userId: user.id, email };
 }
