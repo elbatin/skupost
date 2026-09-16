@@ -11,8 +11,29 @@ import {
 const MAX_BYTES = 4_194_304;
 const TIMEOUT_MS = 18_000;
 const MAX_REDIRECTS = 5;
-const USER_AGENT =
+const BROWSER_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+type HeaderProfile = "browser" | "plain";
+
+function requestHeaders(url: URL, profile: HeaderProfile): Record<string, string> {
+  const lang = url.hostname.endsWith(".tr")
+    ? "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7"
+    : "en-US,en;q=0.9";
+  const headers: Record<string, string> = {
+    "user-agent": BROWSER_UA,
+    accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "accept-language": lang,
+    "accept-encoding": "gzip, deflate",
+    "cache-control": "no-cache",
+  };
+  if (profile === "browser") {
+    headers["upgrade-insecure-requests"] = "1";
+    if (/(^|\.)amazon\./i.test(url.hostname)) {
+      headers.referer = `${url.origin}/`;
+    }
+  }
+  return headers;
+}
 
 const agent = new Agent({
   connect: {
@@ -108,7 +129,7 @@ export async function fetchSameOriginJson(
     method: "GET",
     redirect: "manual",
     headers: {
-      "user-agent": USER_AGENT,
+      "user-agent": BROWSER_UA,
       accept: "application/json",
     },
     signal,
@@ -125,6 +146,9 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
   await assertPublicHostname(current.hostname);
 
   const deadline = AbortSignal.timeout(TIMEOUT_MS);
+  const amazon = /(^|\.)amazon\./i.test(current.hostname);
+  const profiles: HeaderProfile[] = amazon ? ["plain", "browser"] : ["browser"];
+  let profileIndex = 0;
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     await resolvePublicAddresses(current.hostname);
@@ -133,27 +157,7 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
       response = (await undiciFetch(current, {
         method: "GET",
         redirect: "manual",
-        headers: {
-          "user-agent": USER_AGENT,
-          ...(/(^|\.)amazon\./i.test(current.hostname)
-            ? { referer: `${current.origin}/` }
-            : {}),
-          accept:
-            "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-          "accept-language": current.hostname.endsWith(".tr")
-            ? "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7"
-            : "en-US,en;q=0.9",
-          "accept-encoding": "gzip, deflate",
-          "cache-control": "no-cache",
-          "upgrade-insecure-requests": "1",
-          "sec-fetch-dest": "document",
-          "sec-fetch-mode": "navigate",
-          "sec-fetch-site": "none",
-          "sec-fetch-user": "?1",
-          "sec-ch-ua": '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
-          "sec-ch-ua-mobile": "?0",
-          "sec-ch-ua-platform": '"macOS"',
-        },
+        headers: requestHeaders(current, profiles[profileIndex] ?? "browser"),
         signal: deadline,
         dispatcher: agent,
       })) as unknown as Response;
@@ -177,6 +181,11 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
     }
 
     if (response.status === 403 || response.status === 401 || response.status === 429) {
+      if (profileIndex < profiles.length - 1) {
+        profileIndex += 1;
+        hop -= 1;
+        continue;
+      }
       throw new ExtractError("blocked_by_site");
     }
     if (!response.ok) throw new ExtractError("fetch_failed");
