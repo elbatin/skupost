@@ -63,6 +63,7 @@ export function GenerateForm({
   const [authed, setAuthed] = useState(signedIn);
   const resultsRef = useRef<HTMLDivElement>(null);
   const voiceRef = useRef<HTMLDivElement>(null);
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     setAuthed(signedIn);
@@ -155,6 +156,10 @@ export function GenerateForm({
         const code = payload.error?.code;
         if (code === "blocked_by_site" || code === "no_title") {
           setDetailsOpen(true);
+          window.setTimeout(() => {
+            descriptionRef.current?.focus();
+            descriptionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+          }, 50);
         }
         setError(payload.error?.message ?? EXTRACT_MESSAGES.fetch_failed);
         return;
@@ -353,6 +358,7 @@ export function GenerateForm({
             <Textarea
               id="description"
               label="Description"
+              ref={descriptionRef}
               value={draft.description ?? ""}
               onChange={(event) => setField("description", event.target.value)}
               placeholder="Paste the listing bullets or a short product description."

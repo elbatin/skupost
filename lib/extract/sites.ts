@@ -57,6 +57,8 @@ function parseMoney(raw: string): { price?: string; currency?: string } {
   else if (/\$|usd\b/i.test(compact)) currency = "USD";
   else if (/€|eur\b/i.test(compact)) currency = "EUR";
   else if (/£|gbp\b/i.test(compact)) currency = "GBP";
+  else if (/cad\b/i.test(compact)) currency = "CAD";
+  else if (/aud\b|a\$/i.test(compact)) currency = "AUD";
   const digits = compact.replace(/[^\d,.]/g, "");
   if (!digits) return { currency };
   const normalized =

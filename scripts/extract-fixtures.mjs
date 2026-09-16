@@ -31,6 +31,7 @@ function isJunkProductTitle(title) {
   const t = title.replace(/\s+/g, " ").trim();
   if (t.length < 4) return true;
   if (/^amazon(\.[a-z.]+)?\s*[:|]/i.test(t)) return true;
+  if (/hang tight|routing to checkout/i.test(t)) return true;
   return false;
 }
 
@@ -388,6 +389,7 @@ assert.equal(targetBrand.price, "10.95");
 assert.match(targetBrand.description ?? "", /pique polo/);
 assert.equal(isJunkProductTitle("Amazon.com.tr : plastik elbise askisi"), true);
 assert.equal(isJunkProductTitle("Orret Home 20 Adet Askı"), false);
+assert.equal(isJunkProductTitle("Hang Tight! Routing to checkout..."), true);
 
 assert.equal(
   amazonProductUrl("https://www.amazon.com.tr/gp/aw/d/B0D3HLNGT8")?.href,

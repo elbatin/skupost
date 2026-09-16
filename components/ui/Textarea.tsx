@@ -1,4 +1,4 @@
-import type { TextareaHTMLAttributes } from "react";
+import { forwardRef, type TextareaHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
 type TextareaProps = {
@@ -7,7 +7,10 @@ type TextareaProps = {
   error?: string;
 } & TextareaHTMLAttributes<HTMLTextAreaElement>;
 
-export function Textarea({ label, id, error, className, ...props }: TextareaProps) {
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea(
+  { label, id, error, className, ...props },
+  ref,
+) {
   const errorId = `${id}-error`;
   return (
     <div className="flex flex-col gap-space-1">
@@ -16,6 +19,7 @@ export function Textarea({ label, id, error, className, ...props }: TextareaProp
       </label>
       <textarea
         id={id}
+        ref={ref}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         className={cn(
@@ -32,4 +36,4 @@ export function Textarea({ label, id, error, className, ...props }: TextareaProp
       ) : null}
     </div>
   );
-}
+});

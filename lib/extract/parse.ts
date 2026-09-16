@@ -50,13 +50,9 @@ export function currencyFromHost(hostname: string): string | undefined {
     return "TRY";
   }
   if (host.endsWith(".uk") || host.includes("co.uk")) return "GBP";
+  if (host.endsWith(".au") || host.includes("com.au")) return "AUD";
   if (/\.(de|fr|it|es|nl)$/.test(host)) return "EUR";
-  if (
-    host.endsWith(".ca") ||
-    host.endsWith(".com.au") ||
-    /\.walmart\.com$/i.test(host) ||
-    host.endsWith(".myshopify.com")
-  ) {
+  if (host.endsWith(".ca") || /\.walmart\.com$/i.test(host) || host.endsWith(".myshopify.com")) {
     return "USD";
   }
   return undefined;
@@ -75,6 +71,7 @@ export function isJunkProductTitle(title: string): boolean {
     return true;
   }
   if (/^department navigation$/i.test(t)) return true;
+  if (/hang tight|routing to checkout|just a moment/i.test(t)) return true;
   return false;
 }
 
