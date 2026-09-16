@@ -33,7 +33,7 @@ function firstString(value: JsonValue | undefined): string | null {
 }
 
 function isProductType(type: JsonValue | undefined): boolean {
-  if (typeof type === "string") return /product$/i.test(type);
+  if (typeof type === "string") return /product/i.test(type);
   if (Array.isArray(type)) return type.some((item) => isProductType(item));
   return false;
 }

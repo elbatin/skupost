@@ -1,5 +1,5 @@
 import { fetchHtml, fetchSameOriginJson } from "./fetch-html";
-import { cleanProductTitle, parseProductHtml } from "./parse";
+import { cleanProductTitle, currencyFromHost, parseProductHtml } from "./parse";
 import { ExtractError, type ProductDraft } from "./types";
 
 function asDraft(parsed: Partial<ProductDraft>): ProductDraft | null {
@@ -45,7 +45,7 @@ async function shopifyJsonFill(
       brand: current.brand || product.vendor,
       price: current.price || product.variants?.[0]?.price,
       image_url: current.image_url || product.images?.[0]?.src,
-      currency: current.currency,
+      currency: current.currency || currencyFromHost(pageUrl.hostname),
     };
   } catch {
     return current;

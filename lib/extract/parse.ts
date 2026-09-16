@@ -35,10 +35,26 @@ function fillEmpty(target: Partial<ProductDraft>, source: Partial<ProductDraft>)
   }
 }
 
-function finish(merged: Partial<ProductDraft>): Partial<ProductDraft> {
+export function currencyFromHost(hostname: string): string | undefined {
+  const host = hostname.toLowerCase();
+  if (host.endsWith(".tr") || host.includes("trendyol") || host.includes("hepsiburada")) {
+    return "TRY";
+  }
+  if (host.endsWith(".uk") || host.includes("co.uk")) return "GBP";
+  if (/\.(de|fr|it|es|nl)$/.test(host)) return "EUR";
+  if (host.endsWith(".ca") || host.endsWith(".com.au") || /\.walmart\.com$/i.test(host)) {
+    return "USD";
+  }
+  return undefined;
+}
+
+function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<ProductDraft> {
   if (merged.title) merged.title = cleanProductTitle(merged.title);
   if (merged.description) {
     merged.description = merged.description.replace(/\s+/g, " ").trim().slice(0, 4000);
+  }
+  if (merged.price && !merged.currency) {
+    merged.currency = currencyFromHost(pageUrl.hostname);
   }
   return merged;
 }
@@ -57,5 +73,5 @@ export function parseProductHtml(html: string, pageUrl: URL): Partial<ProductDra
     const titleTag = html.match(/<title[^>]*>([^<]+)/i)?.[1]?.replace(/\s+/g, " ").trim();
     if (titleTag) merged.title = titleTag;
   }
-  return finish(merged);
+  return finish(merged, pageUrl);
 }
