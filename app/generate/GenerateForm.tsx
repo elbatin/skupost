@@ -19,6 +19,7 @@ import { LIMIT_UPGRADE, parseLimitKind, type LimitUpgrade } from "@/lib/billing/
 import { LimitUpgradeAction } from "@/components/LimitUpgradeAction";
 import type { GenerationOutput } from "@/lib/ai/schema";
 import { GenerationCards } from "@/lib/generation-cards";
+import { amazonProductUrl } from "@/lib/extract/amazon-url";
 import { EXTRACT_MESSAGES, type ExtractErrorCode, type ProductDraft } from "@/lib/extract/types";
 import { createClient } from "@/lib/supabase/client";
 
@@ -93,15 +94,22 @@ export function GenerateForm({
 
   async function onFillFromLink(event: FormEvent) {
     event.preventDefault();
-    setExtracting(true);
     setError(null);
     clearLimit();
+    const amazon = amazonProductUrl(link);
+    if (amazon?.searchOnly) {
+      setError(EXTRACT_MESSAGES.no_title);
+      return;
+    }
+    const extractUrl = amazon && !amazon.searchOnly ? amazon.href : link;
+    if (amazon && extractUrl !== link) setLink(extractUrl);
+    setExtracting(true);
     try {
       const response = await fetch("/api/extract", {
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url: link }),
+        body: JSON.stringify({ url: extractUrl }),
       });
       if (response.status === 429) {
         setError(EXTRACT_MESSAGES.rate_limited);

@@ -8,6 +8,7 @@ import {
   parseWalmartFromHtml,
 } from "../lib/extract/sites.ts";
 import { parseJsonLdFromHtml } from "../lib/extract/json-ld.ts";
+import { amazonProductUrl } from "../lib/extract/amazon-url.ts";
 
 function cleanProductTitle(raw) {
   let title = raw.replace(/\s+/g, " ").trim();
@@ -155,17 +156,14 @@ assert.equal(target.currency, "USD");
 assert.equal(isJunkProductTitle("Amazon.com.tr : plastik elbise askisi"), true);
 assert.equal(isJunkProductTitle("Orret Home 20 Adet Askı"), false);
 
-function amazonAsin(path, search = "") {
-  const url = new URL(`https://www.amazon.com.tr${path}${search}`);
-  const dp = url.pathname.match(
-    /(?:\/dp\/|\/gp\/product\/|\/gp\/aw\/d\/|\/product\/|\/asin\/)([A-Z0-9]{10})/i,
-  );
-  const q = url.searchParams.get("asin") ?? url.searchParams.get("ASIN");
-  return (dp?.[1] ?? (q && /^[A-Z0-9]{10}$/i.test(q) ? q : null))?.toUpperCase() ?? null;
-}
-assert.equal(amazonAsin("/gp/aw/d/B0D3HLNGT8"), "B0D3HLNGT8");
-assert.equal(amazonAsin("/product/B0D3HLNGT8"), "B0D3HLNGT8");
-assert.equal(amazonAsin("/asin/B0D3HLNGT8"), "B0D3HLNGT8");
-assert.equal(amazonAsin("/foo", "?asin=B0D3HLNGT8"), "B0D3HLNGT8");
+assert.equal(
+  amazonProductUrl("https://www.amazon.com.tr/gp/aw/d/B0D3HLNGT8")?.href,
+  "https://www.amazon.com.tr/dp/B0D3HLNGT8",
+);
+assert.equal(amazonProductUrl("https://www.amazon.com.tr/s?k=aski")?.searchOnly, true);
+assert.equal(
+  amazonProductUrl("https://www.amazon.com.tr/foo?asin=B0D3HLNGT8")?.href,
+  "https://www.amazon.com.tr/dp/B0D3HLNGT8",
+);
 
 console.log("extract fixtures ok");

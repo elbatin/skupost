@@ -1,5 +1,6 @@
 import { lookup as dnsLookup } from "node:dns";
 import { Agent, fetch as undiciFetch } from "undici";
+import { amazonProductUrl } from "./amazon-url";
 import { ExtractError } from "./types";
 import {
   assertPublicHostname,
@@ -100,17 +101,12 @@ async function readLimitedBody(response: Response): Promise<Uint8Array> {
 }
 
 export function canonicalizeProductUrl(url: URL): URL {
-  const host = url.hostname.toLowerCase();
-  if (/(^|\.)amazon\./.test(host)) {
-    const dp = url.pathname.match(
-      /(?:\/dp\/|\/gp\/product\/|\/gp\/aw\/d\/|\/product\/|\/asin\/)([A-Z0-9]{10})/i,
-    );
-    const asinQuery = url.searchParams.get("asin") ?? url.searchParams.get("ASIN");
-    const asin = dp?.[1] ?? (asinQuery && /^[A-Z0-9]{10}$/i.test(asinQuery) ? asinQuery : null);
-    if (asin) {
-      const next = new URL(url.origin);
-      next.pathname = `/dp/${asin.toUpperCase()}`;
-      return next;
+  const amazon = amazonProductUrl(url.href);
+  if (amazon && !amazon.searchOnly) {
+    try {
+      return new URL(amazon.href);
+    } catch {
+      return url;
     }
   }
   return url;
