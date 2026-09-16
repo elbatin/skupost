@@ -107,6 +107,7 @@ export function isJunkProductTitle(title: string): boolean {
   if (/bras, undies, leggings and more/i.test(t)) return true;
   if (/stylish water bottles, travel mugs/i.test(t)) return true;
   if (/innisfree 공식 온라인 쇼핑몰/i.test(t)) return true;
+  if (/women leather handbags|ladies handbags/i.test(t)) return true;
   return false;
 }
 
