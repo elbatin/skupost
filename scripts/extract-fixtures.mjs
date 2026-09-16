@@ -167,6 +167,14 @@ const amazonPoBrand = parseAmazon(
 );
 assert.equal(amazonPoBrand.brand, "Acme Co");
 
+const amazonWhole = parseAmazon(
+  null,
+  `<span id="productTitle">Askı</span><span class="a-price-whole">249</span>`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.equal(amazonWhole.price, "249");
+assert.equal(amazonWhole.currency, "TRY");
+
 const amazonTitleAlt = parseAmazon(
   null,
   `<span id="title">  Garden Hose 50 ft  </span>`,

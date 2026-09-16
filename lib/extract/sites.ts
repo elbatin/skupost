@@ -144,6 +144,10 @@ export function parseAmazon(
   let money = parseMoney(decodeEntities(offscreen));
   const amountMatch = html.match(/"priceAmount"\s*:\s*([0-9]+(?:\.[0-9]+)?)/);
   if (!money.price && amountMatch) money = { ...money, price: amountMatch[1] };
+  if (!money.price) {
+    const whole = html.match(/class="a-price-whole">\s*([^<]+)/i)?.[1];
+    if (whole) money = { ...money, ...parseMoney(decodeEntities(whole)) };
+  }
   if (!money.currency) {
     if (/amazon\.com\.tr/i.test(pageUrl.hostname) || /₺|TL/i.test(offscreen)) money.currency = "TRY";
     else if (/amazon\.co\.uk/i.test(pageUrl.hostname)) money.currency = "GBP";
