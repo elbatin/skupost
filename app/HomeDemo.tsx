@@ -312,7 +312,9 @@ export function HomeDemo({
                     <Link href="/generate" className="text-small underline">
                       {errorCode === "thin_listing"
                         ? "Open the editor with this product"
-                        : "Enter the details by hand"}
+                        : errorCode === "blocked_by_site"
+                          ? "Type the listing in Generate"
+                          : "Enter the details by hand"}
                     </Link>
                   )
                 }
