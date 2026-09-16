@@ -130,6 +130,10 @@ function brandFromHostname(hostname: string): string | undefined {
   if (host.includes("miir.com")) return "MiiR";
   if (host.includes("stanley1913")) return "Stanley";
   if (host.includes("keepcup")) return "KeepCup";
+  if (host.includes("saiehello")) return "Saie";
+  if (host.includes("meritbeauty")) return "Merit";
+  if (host.includes("kosas.com")) return "Kosas";
+  if (host.includes("glossier")) return "Glossier";
   return undefined;
 }
 
@@ -209,7 +213,15 @@ export function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<Pro
   if (merged.brand && isMarketplaceBrand(merged.brand)) {
     merged.brand = undefined;
   }
-  if (!merged.brand) merged.brand = brandFromHostname(pageUrl.hostname);
+  const hostBrand = brandFromHostname(pageUrl.hostname);
+  if (merged.brand && merged.title) {
+    const brandNorm = merged.brand.toLowerCase().replace(/[^a-z0-9]+/g, "");
+    const titleNorm = merged.title.toLowerCase().replace(/[^a-z0-9]+/g, "");
+    if (brandNorm && (titleNorm.includes(brandNorm) || brandNorm.includes(titleNorm))) {
+      merged.brand = hostBrand ?? merged.brand;
+    }
+  }
+  if (!merged.brand) merged.brand = hostBrand;
   return merged;
 }
 
