@@ -66,8 +66,20 @@ export function parseAmazon(
   ]
     .map((m) => `${decodeEntities(m[1].replace(/\s+/g, " ").trim())}: ${decodeEntities(m[2].replace(/\s+/g, " ").trim())}`)
     .filter((row) => !/customer reviews|best sellers rank|date first available/i.test(row));
+  const longHtml =
+    html.match(/id="productDescription"[\s\S]{0,20000}/i)?.[0] ??
+    html.match(/id="aplus"[\s\S]{0,20000}/i)?.[0] ??
+    "";
+  const longText = decodeEntities(
+    longHtml
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  ).slice(0, 1200);
   const description =
-    [...new Set([...bullets, ...overviewRows.slice(0, 12), ...detailRows.slice(0, 8)])]
+    [...new Set([...bullets, ...overviewRows.slice(0, 12), ...detailRows.slice(0, 8), longText].filter(Boolean))]
       .join(" ")
       .trim() || undefined;
 

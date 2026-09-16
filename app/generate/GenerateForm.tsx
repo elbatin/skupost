@@ -214,7 +214,7 @@ export function GenerateForm({
     ? `Ready: ${draft.title.trim()}`
     : "Fill from a link, or enter the product name by hand.";
   const thinInput =
-    Boolean(draft.title.trim()) && (draft.description?.trim().length ?? 0) < 40;
+    Boolean(draft.title.trim()) && (draft.description?.trim().length ?? 0) < 80;
 
   return (
     <div className="flex min-w-0 flex-col gap-space-6">

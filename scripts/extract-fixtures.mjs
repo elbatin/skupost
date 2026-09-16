@@ -52,6 +52,13 @@ const amazonOverview = parseAmazon(
   new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
 );
 assert.match(amazonOverview.description ?? "", /Renk: Siyah/);
+
+const amazonLong = parseAmazon(
+  null,
+  `<span id="productTitle">Askı</span><div id="productDescription"><p>Gardrop için slim plastik.</p></div>`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.match(amazonLong.description ?? "", /Gardrop için slim/);
 assert.match(amazon.image_url ?? "", /media-amazon/);
 
 const amazonImgFallback = parseAmazon(
