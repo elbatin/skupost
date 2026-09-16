@@ -1,5 +1,10 @@
 import type { ProductDraft } from "./types";
 
+function unescapeImageUrl(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  return url.replace(/&amp;/g, "&").replace(/\\u002F/g, "/");
+}
+
 function decodeEntities(value: string): string {
   return value
     .replace(/&amp;/g, "&")
@@ -213,7 +218,7 @@ export function parseAmazon(
     description,
     price: money.price,
     currency: money.currency,
-    image_url,
+    image_url: unescapeImageUrl(image_url),
     brand: brand || undefined,
   };
 }
