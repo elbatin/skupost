@@ -179,7 +179,7 @@ export function parseAmazon(
     image_url = oldHi?.[1];
   }
   if (!image_url) {
-    const dyn = html.match(/data-a-dynamic-image="({[^"]+})"/i);
+    const dyn = html.match(/data-a-dynamic-image="([^"]+)"/i);
     if (dyn?.[1]) {
       try {
         const map = JSON.parse(dyn[1].replace(/&quot;/g, '"')) as Record<string, unknown>;
