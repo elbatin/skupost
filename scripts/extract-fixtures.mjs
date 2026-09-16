@@ -180,6 +180,14 @@ const amazonFrac = parseAmazon(
   new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
 );
 assert.equal(amazonFrac.price, "249.99");
+
+const amazonEur = parseAmazon(
+  null,
+  `<span id="productTitle">Tote</span><span class="a-price-symbol">€</span><span class="a-price-whole">45</span>`,
+  new URL("https://www.amazon.de/dp/B0D3HLNGT8"),
+);
+assert.equal(amazonEur.price, "45");
+assert.equal(amazonEur.currency, "EUR");
 assert.equal(amazonWhole.currency, "TRY");
 
 const amazonTitleAlt = parseAmazon(

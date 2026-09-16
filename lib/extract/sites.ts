@@ -153,6 +153,11 @@ export function parseAmazon(
     }
   }
   if (!money.currency) {
+    const symbol = html.match(/class="a-price-symbol">\s*([^<]+)/i)?.[1] ?? "";
+    const fromSymbol = parseMoney(decodeEntities(symbol));
+    if (fromSymbol.currency) money.currency = fromSymbol.currency;
+  }
+  if (!money.currency) {
     if (/amazon\.com\.tr/i.test(pageUrl.hostname) || /₺|TL/i.test(offscreen)) money.currency = "TRY";
     else if (/amazon\.co\.uk/i.test(pageUrl.hostname)) money.currency = "GBP";
     else if (/amazon\.(de|fr|it|es|nl)/i.test(pageUrl.hostname)) money.currency = "EUR";
