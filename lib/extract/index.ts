@@ -1,5 +1,5 @@
 import { fetchHtml, fetchSameOriginJson } from "./fetch-html";
-import { cleanProductTitle, currencyFromHost, isJunkProductTitle, parseProductHtml } from "./parse";
+import { cleanProductTitle, currencyFromHost, finish, isJunkProductTitle, parseProductHtml } from "./parse";
 import { ExtractError, type ProductDraft } from "./types";
 
 function asDraft(parsed: Partial<ProductDraft>): ProductDraft | null {
@@ -89,7 +89,7 @@ export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
     throw new ExtractError("blocked_by_site");
   }
   let parsed = parseProductHtml(html, finalUrl);
-  parsed = await shopifyJsonFill(finalUrl, parsed);
+  parsed = finish(await shopifyJsonFill(finalUrl, parsed), finalUrl);
   const draft = asDraft(parsed);
   if (!draft) throw new ExtractError("no_title");
   return draft;

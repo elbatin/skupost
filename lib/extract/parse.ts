@@ -111,7 +111,7 @@ function isMarketplaceBrand(brand: string): boolean {
   );
 }
 
-function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<ProductDraft> {
+export function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<ProductDraft> {
   if (merged.title) merged.title = cleanProductTitle(merged.title);
   if (merged.title && isJunkProductTitle(merged.title)) {
     merged.title = undefined;
