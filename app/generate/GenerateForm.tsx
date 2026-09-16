@@ -354,6 +354,11 @@ export function GenerateForm({
 
       {posts ? (
         <div ref={resultsRef} className="flex min-w-0 flex-col gap-space-5">
+          {draft.title.trim() ? (
+            <p className="font-heading text-h3 font-semibold break-words">
+              Week for {draft.title.trim()}
+            </p>
+          ) : null}
           <CopyToolbar posts={posts} />
           <GenerationCards posts={posts} />
           {generationId ? (
