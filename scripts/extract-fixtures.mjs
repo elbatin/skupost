@@ -137,6 +137,13 @@ const amazonKindle = parseAmazon(
 );
 assert.equal(amazonKindle.image_url, "https://m.media-amazon.com/images/I/kindle.jpg");
 
+const amazonIv = parseAmazon(
+  null,
+  `<span id="productTitle">Tote</span><img id="ivLargeImage" src="https://m.media-amazon.com/images/I/iv.jpg">`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.equal(amazonIv.image_url, "https://m.media-amazon.com/images/I/iv.jpg");
+
 const shopify = parseShopifyFromHtml(`
 <script type="application/json" id="ProductJson-template">
 {"title":"Canvas Tote","description":"<p>Durable canvas tote bag built to last</p>","vendor":"Mill Hollow","price":4500,"featured_image":"//cdn.shopify.com/tote.jpg"}
