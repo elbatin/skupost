@@ -19,7 +19,7 @@ import {
 import { LIMIT_UPGRADE, parseLimitKind, type LimitUpgrade } from "@/lib/billing/limits";
 import { LimitUpgradeAction } from "@/components/LimitUpgradeAction";
 import type { GenerationOutput } from "@/lib/ai/schema";
-import { CLAIM_STORAGE_KEY } from "@/lib/claim/storage";
+import { CLAIM_STORAGE_KEY, DRAFT_STORAGE_KEY } from "@/lib/claim/storage";
 import { amazonProductUrl } from "@/lib/extract/amazon-url";
 import { EXTRACT_MESSAGES, type ExtractErrorCode, type ProductDraft } from "@/lib/extract/types";
 import { GenerationCards } from "@/lib/generation-cards";
@@ -119,7 +119,21 @@ export function HomeDemo({
         return;
       }
 
-      setProduct(extractPayload.product);
+      const extracted = extractPayload.product;
+      setProduct(extracted);
+      if ((extracted.description?.trim().length ?? 0) < 80) {
+        try {
+          sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(extracted));
+        } catch {
+          /* ignore quota */
+        }
+        setError(
+          "This listing barely has a description. Open the editor, add a few lines, then generate — the posts stay closer to the product.",
+        );
+        setErrorCode("thin_listing");
+        setPhase("idle");
+        return;
+      }
       setPhase("writing");
       const generateResponse = await fetch("/api/generate", {
         method: "POST",
@@ -296,7 +310,9 @@ export function HomeDemo({
                     </Link>
                   ) : (
                     <Link href="/generate" className="text-small underline">
-                      Enter the details by hand
+                      {errorCode === "thin_listing"
+                        ? "Open the editor with this product"
+                        : "Enter the details by hand"}
                     </Link>
                   )
                 }

@@ -21,6 +21,7 @@ import type { GenerationOutput } from "@/lib/ai/schema";
 import { GenerationCards } from "@/lib/generation-cards";
 import { amazonProductUrl } from "@/lib/extract/amazon-url";
 import { EXTRACT_MESSAGES, type ExtractErrorCode, type ProductDraft } from "@/lib/extract/types";
+import { DRAFT_STORAGE_KEY } from "@/lib/claim/storage";
 import { createClient } from "@/lib/supabase/client";
 
 const emptyDraft: ProductDraft = {
@@ -65,6 +66,27 @@ export function GenerateForm({
   useEffect(() => {
     setAuthed(signedIn);
   }, [signedIn]);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<ProductDraft>;
+      if (!parsed.title?.trim()) return;
+      setDraft({
+        title: parsed.title.trim(),
+        description: parsed.description?.trim() || null,
+        price: parsed.price?.trim() || null,
+        currency: parsed.currency?.trim() || null,
+        image_url: parsed.image_url?.trim() || null,
+        brand: parsed.brand?.trim() || null,
+      });
+      setDetailsOpen(true);
+      sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   useEffect(() => {
     if (signedIn) return;
