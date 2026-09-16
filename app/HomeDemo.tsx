@@ -228,9 +228,9 @@ export function HomeDemo({
             .
           </h1>
           <p className="max-w-measure text-body">
-            Built for shops with a product page on Amazon, Etsy, Shopify, Walmart, or
-            anywhere public. Paste the product URL — not a search page. We read the
-            listing, then write seven days of copy. You still shoot the photos.
+            Paste a product page URL — Amazon, Shopify, Walmart, and other public
+            listings. Not a search page. We read the name, description, price, and
+            image, then write seven days of copy. You still shoot the photos.
           </p>
           <form
             onSubmit={onGenerate}

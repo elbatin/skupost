@@ -18,9 +18,16 @@ angles: exactly 3 distinct sales angles (not slogans).
 objections: exactly 3 real purchase objections a US shopper might have.`;
 
 function productFacts(product: ProductDraft): string {
+  const priceLine =
+    product.price?.trim()
+      ? `Price: ${product.price.trim()}${product.currency?.trim() ? ` ${product.currency.trim()}` : ""}`
+      : "Price: not listed. Do not invent a price, a discount, or a dollar amount.";
+  const brandLine = product.brand?.trim()
+    ? `Brand: ${product.brand.trim()}`
+    : "Brand: not listed. Do not invent a brand name.";
   return `Product name: ${field(product.title)}
-Brand: ${field(product.brand)}
-Price: ${field(product.price)} ${field(product.currency)}
+${brandLine}
+${priceLine}
 Listing facts (use only these; do not invent materials, sizes, or benefits):
 ${field(product.description)}`;
 }
