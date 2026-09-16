@@ -8,6 +8,7 @@ import { CopyButton } from "@/components/ui/CopyButton";
 import { CopyToolbar } from "@/components/CopyToolbar";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Input } from "@/components/ui/Input";
+import { Textarea } from "@/components/ui/Textarea";
 import {
   GENERATE_MESSAGES,
   LIMIT_MESSAGES,
@@ -339,7 +340,7 @@ export function GenerateForm({
         <Card>
           <h2 className="font-heading text-h2 font-semibold">Product details</h2>
           <p className="mt-space-2 max-w-measure text-small">
-            Edit what we filled from the link, or type the details by hand.
+            Edit what we filled from the link, or paste the listing by hand if the shop blocked the read.
           </p>
           <div className="mt-space-5 flex flex-col gap-space-4">
             <Input
@@ -349,11 +350,12 @@ export function GenerateForm({
               onChange={(event) => setField("title", event.target.value)}
               required
             />
-            <Input
+            <Textarea
               id="description"
               label="Description"
               value={draft.description ?? ""}
               onChange={(event) => setField("description", event.target.value)}
+              placeholder="Paste the listing bullets or a short product description."
             />
             <Input
               id="price"
