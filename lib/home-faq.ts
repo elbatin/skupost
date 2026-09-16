@@ -27,6 +27,6 @@ export const HOME_FAQ = [
   {
     question: "What if the shop blocks the read?",
     answer:
-      "Some shops (Etsy, eBay, Target, Trendyol) show a captcha or login wall. Open Generate, type the name and a short description by hand, then write the posts.",
+      "Some shops (Etsy, eBay, Target, Trendyol, Best Buy) show a captcha, login wall, or drop the request. Open Generate, type the name and a short description by hand, then write the posts.",
   },
 ] as const;

@@ -273,6 +273,9 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
       if (deadline.aborted) throw new ExtractError("timeout");
       const message = error instanceof Error ? `${error.message} ${String(error.cause ?? "")}` : "";
       if (/timeout|aborted/i.test(message)) throw new ExtractError("timeout");
+      if (/ERR_HTTP2_STREAM_ERROR|NGHTTP2_INTERNAL_ERROR|http2/i.test(message)) {
+        throw new ExtractError("blocked_by_site");
+      }
       throw new ExtractError("fetch_failed");
     }
     applySetCookie(jar, response);
