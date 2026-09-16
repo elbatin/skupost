@@ -36,7 +36,7 @@ export const EXTRACT_MESSAGES: Record<ExtractErrorCode, string> = {
   blocked_by_site:
     "This shop blocked the read (captcha or login wall). Open Generate, type the name and a short description by hand, then write the posts.",
   no_title:
-    "No product name was found. On Amazon, paste the product page URL (it includes /dp/), not a search page. Or enter the name by hand.",
+    "No product name was found. On Amazon, paste the product page URL (it includes /dp/), not a search page. On IKEA, paste a product page (/p/), not a category. Or enter the name by hand.",
   rate_limited:
     "Too many Generate attempts from this network. Wait a minute and try again, or enter the details by hand.",
 };
