@@ -11,10 +11,17 @@ import { parseJsonLdFromHtml } from "../lib/extract/json-ld.ts";
 
 function cleanProductTitle(raw) {
   let title = raw.replace(/\s+/g, " ").trim();
-  title = title.replace(/\s+[|\\-–—:]\\s+(amazon|etsy|ebay|walmart|target|shopify)[^]*$/i, "");
+  title = title.replace(/\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify)[^]*$/i, "");
   const colon = title.lastIndexOf(" : ");
   if (colon > 12 && /amazon/i.test(title.slice(colon))) title = title.slice(0, colon).trim();
   return title.trim() || raw.trim();
+}
+
+function isJunkProductTitle(title) {
+  const t = title.replace(/\s+/g, " ").trim();
+  if (t.length < 4) return true;
+  if (/^amazon(\.[a-z.]+)?\s*[:|]/i.test(t)) return true;
+  return false;
 }
 
 const amazonHtml = `
@@ -104,5 +111,7 @@ const target = parseTargetFromHtml(
 assert.equal(target.title, "Bath Towel");
 assert.equal(target.price, "18");
 assert.equal(target.currency, "USD");
+assert.equal(isJunkProductTitle("Amazon.com.tr : plastik elbise askisi"), true);
+assert.equal(isJunkProductTitle("Orret Home 20 Adet Askı"), false);
 
 console.log("extract fixtures ok");

@@ -1,10 +1,10 @@
 import { fetchHtml, fetchSameOriginJson } from "./fetch-html";
-import { cleanProductTitle, currencyFromHost, parseProductHtml } from "./parse";
+import { cleanProductTitle, currencyFromHost, isJunkProductTitle, parseProductHtml } from "./parse";
 import { ExtractError, type ProductDraft } from "./types";
 
 function asDraft(parsed: Partial<ProductDraft>): ProductDraft | null {
   const title = parsed.title?.trim() ? cleanProductTitle(parsed.title) : "";
-  if (!title) return null;
+  if (!title || isJunkProductTitle(title)) return null;
   return {
     title,
     description: parsed.description?.trim() || null,
@@ -54,6 +54,12 @@ async function shopifyJsonFill(
 
 export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
   const { html, finalUrl } = await fetchHtml(rawUrl);
+  if (
+    /amazon/i.test(finalUrl.hostname) &&
+    (/\/s$/i.test(finalUrl.pathname) || finalUrl.pathname === "/s")
+  ) {
+    throw new ExtractError("no_title");
+  }
   const wall = /javascript is disabled|enable javascript|captcha|robot check|validatecaptcha|opfcaptcha/i.test(
     html,
   );

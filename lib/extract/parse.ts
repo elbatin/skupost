@@ -49,6 +49,14 @@ export function currencyFromHost(hostname: string): string | undefined {
   return undefined;
 }
 
+export function isJunkProductTitle(title: string): boolean {
+  const t = title.replace(/\s+/g, " ").trim();
+  if (t.length < 4) return true;
+  if (/^amazon(\.[a-z.]+)?\s*[:|]/i.test(t)) return true;
+  if (/^(etsy|ebay|walmart|target|trendyol|hepsiburada)\s*[:|]/i.test(t)) return true;
+  return false;
+}
+
 function isMarketplaceBrand(brand: string): boolean {
   const compact = brand.toLowerCase().replace(/[^a-z]/g, "");
   return (
@@ -66,6 +74,9 @@ function isMarketplaceBrand(brand: string): boolean {
 
 function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<ProductDraft> {
   if (merged.title) merged.title = cleanProductTitle(merged.title);
+  if (merged.title && isJunkProductTitle(merged.title)) {
+    merged.title = undefined;
+  }
   if (merged.description) {
     merged.description = merged.description.replace(/\s+/g, " ").trim().slice(0, 4000);
   }
