@@ -75,4 +75,16 @@ const ebay = parseEbayFromHtml(
 assert.equal(ebay.title, "Vintage lamp");
 assert.equal(ebay.price, "18.5");
 
+const amazonThin = parseAmazon(
+  null,
+  `<span id="productTitle">Askı</span>`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+const extra = parseJsonLdFromHtml(
+  `<script type="application/ld+json">{"@type":"Product","offers":{"price":"99","priceCurrency":"TRY"}}</script>`,
+);
+assert.equal(amazonThin.title, "Askı");
+assert.equal(amazonThin.price, undefined);
+assert.equal(extra.price, "99");
+
 console.log("extract fixtures ok");

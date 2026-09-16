@@ -43,12 +43,8 @@ function finish(merged: Partial<ProductDraft>): Partial<ProductDraft> {
 }
 
 export function parseProductHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
-  const amazon = parseAmazon(null, html, pageUrl);
-  if (amazon.title || /(^|\.)amazon\./i.test(pageUrl.hostname)) {
-    return finish(amazon);
-  }
-
   const merged: Partial<ProductDraft> = {};
+  fillEmpty(merged, parseAmazon(null, html, pageUrl));
   fillEmpty(merged, parseEtsyFromHtml(html, pageUrl));
   fillEmpty(merged, parseEbayFromHtml(html, pageUrl));
   fillEmpty(merged, parseShopifyFromHtml(html));

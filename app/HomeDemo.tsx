@@ -231,10 +231,20 @@ export function HomeDemo({
               </p>
             ) : null}
             {product ? (
-              <p className="w-full text-left text-small">
-                Read: {product.title}
-                {product.price ? ` · ${product.price}${product.currency ? ` ${product.currency}` : ""}` : ""}
-              </p>
+              <div className="flex w-full min-w-0 flex-col gap-space-2 text-left">
+                {product.image_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={product.image_url}
+                    alt=""
+                    className="max-h-32 w-full max-w-xs rounded-md border border-border-subtle object-contain bg-paper"
+                  />
+                ) : null}
+                <p className="text-small break-words">
+                  Read: {product.title}
+                  {product.price ? ` · ${product.price}${product.currency ? ` ${product.currency}` : ""}` : ""}
+                </p>
+              </div>
             ) : null}
           </form>
           {error ? (
