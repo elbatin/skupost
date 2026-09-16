@@ -153,6 +153,10 @@ export function parseAmazon(
     }
   }
   if (!money.currency) {
+    const code = html.match(/"currencyCode"\s*:\s*"([A-Z]{3})"/)?.[1];
+    if (code) money.currency = code;
+  }
+  if (!money.currency) {
     const symbol = html.match(/class="a-price-symbol">\s*([^<]+)/i)?.[1] ?? "";
     const fromSymbol = parseMoney(decodeEntities(symbol));
     if (fromSymbol.currency) money.currency = fromSymbol.currency;
