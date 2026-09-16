@@ -68,7 +68,9 @@ export function parseAmazon(
     .filter((row) => !/customer reviews|best sellers rank|date first available/i.test(row));
   const longHtml =
     html.match(/id="productDescription"[\s\S]{0,20000}/i)?.[0] ??
+    html.match(/id="aplus_feature_div"[\s\S]{0,25000}/i)?.[0] ??
     html.match(/id="aplus"[\s\S]{0,20000}/i)?.[0] ??
+    html.match(/class="aplus-v2[\s\S]{0,25000}/i)?.[0] ??
     "";
   const longText = decodeEntities(
     longHtml

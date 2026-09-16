@@ -25,7 +25,7 @@ Brand: ${field(product.brand)}`;
 }
 
 export function stageBSystem(tone: BrandTone): string {
-  return `You write social posts for a US shop. English only. Reply with JSON only. No markdown. No extra keys.
+  return `You write social posts. Reply with JSON only. No markdown. No extra keys. Write the posts in English even if the product listing is in another language. Keep names, sizes, and materials as given.
 
 Active voice for this run: ${tone.toUpperCase()}. This is a hard constraint. Direct, Playful, and Premium must be distinguishable in the first line of every Reel hook. Follow the Tone block. Do not drift.
 

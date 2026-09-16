@@ -59,6 +59,13 @@ const amazonLong = parseAmazon(
   new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
 );
 assert.match(amazonLong.description ?? "", /Gardrop için slim/);
+
+const amazonAplus = parseAmazon(
+  null,
+  `<span id="productTitle">Askı</span><div id="aplus_feature_div"><p>Kaymaz omuz.</p></div>`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.match(amazonAplus.description ?? "", /Kaymaz omuz/);
 assert.match(amazon.image_url ?? "", /media-amazon/);
 
 const amazonImgFallback = parseAmazon(
