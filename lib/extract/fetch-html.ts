@@ -78,7 +78,7 @@ async function readLimitedBody(response: Response): Promise<Uint8Array> {
   return Buffer.concat(chunks);
 }
 
-function canonicalizeProductUrl(url: URL): URL {
+export function canonicalizeProductUrl(url: URL): URL {
   const host = url.hostname.toLowerCase();
   if (/(^|\.)amazon\./.test(host)) {
     const dp = url.pathname.match(

@@ -59,6 +59,7 @@ export function GenerateForm({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [authed, setAuthed] = useState(signedIn);
   const resultsRef = useRef<HTMLDivElement>(null);
+  const voiceRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setAuthed(signedIn);
@@ -128,6 +129,9 @@ export function GenerateForm({
         Boolean(payload.product.title?.trim()) &&
         Boolean(payload.product.description?.trim() || payload.product.price?.trim());
       setDetailsOpen(!filled);
+      window.setTimeout(() => {
+        voiceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 50);
     } catch {
       setError(EXTRACT_MESSAGES.fetch_failed);
     } finally {
@@ -326,7 +330,7 @@ export function GenerateForm({
         </Card>
       ) : null}
 
-      <div className="flex flex-col gap-space-4">
+      <div ref={voiceRef} className="flex flex-col gap-space-4">
         <label htmlFor="tone" className="text-small font-semibold text-ink">
           Voice
         </label>
