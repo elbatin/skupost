@@ -173,6 +173,13 @@ const amazonWhole = parseAmazon(
   new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
 );
 assert.equal(amazonWhole.price, "249");
+
+const amazonFrac = parseAmazon(
+  null,
+  `<span id="productTitle">Askı</span><span class="a-price-whole">249</span><span class="a-price-fraction">99</span>`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.equal(amazonFrac.price, "249.99");
 assert.equal(amazonWhole.currency, "TRY");
 
 const amazonTitleAlt = parseAmazon(

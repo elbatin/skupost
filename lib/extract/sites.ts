@@ -146,7 +146,11 @@ export function parseAmazon(
   if (!money.price && amountMatch) money = { ...money, price: amountMatch[1] };
   if (!money.price) {
     const whole = html.match(/class="a-price-whole">\s*([^<]+)/i)?.[1];
-    if (whole) money = { ...money, ...parseMoney(decodeEntities(whole)) };
+    const frac = html.match(/class="a-price-fraction">\s*([^<]+)/i)?.[1];
+    if (whole) {
+      const combined = frac ? `${whole.replace(/[^\d]/g, "")}.${frac.replace(/[^\d]/g, "")}` : whole;
+      money = { ...money, ...parseMoney(decodeEntities(combined)) };
+    }
   }
   if (!money.currency) {
     if (/amazon\.com\.tr/i.test(pageUrl.hostname) || /₺|TL/i.test(offscreen)) money.currency = "TRY";
