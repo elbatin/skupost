@@ -138,6 +138,8 @@ function brandFromHostname(hostname: string): string | undefined {
   if (host.includes("olay.com")) return "Olay";
   if (host.includes("cerave.com")) return "CeraVe";
   if (host.includes("theordinary")) return "The Ordinary";
+  if (host.includes("lubriderm")) return "Lubriderm";
+  if (host.includes("aquaphor")) return "Aquaphor";
   return undefined;
 }
 
