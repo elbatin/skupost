@@ -40,7 +40,7 @@ function decodeTitleEntities(value: string): string {
 export function cleanProductTitle(raw: string): string {
   let title = decodeTitleEntities(raw).replace(/\s+/g, " ").trim();
   title = title.replace(
-    /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol|uniqlo|newegg|cerave|lubriderm|aquaphor|steelcase|phones|dell usa)[^]*$/i,
+    /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol|uniqlo|newegg|cerave|lubriderm|aquaphor|steelcase|phones|dell usa|365-night)[^]*$/i,
     "",
   );
   title = title.replace(/\s+:\s+amazon\.com[^]*$/i, "");
@@ -166,6 +166,9 @@ function brandFromHostname(hostname: string): string | undefined {
   if (host.includes("dell.com")) return "Dell";
   if (host.includes("asus.com")) return "ASUS";
   if (host.includes("razer.com")) return "Razer";
+  if (host.includes("tuftandneedle")) return "Tuft & Needle";
+  if (host.includes("nectarsleep")) return "Nectar";
+  if (host.includes("brooklinen")) return "Brooklinen";
   return undefined;
 }
 
@@ -244,6 +247,9 @@ export function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<Pro
       merged.brand = brandFromHostname(pageUrl.hostname) ?? undefined;
     } else if (/\.(com|net|org|co)$/i.test(merged.brand)) {
       merged.brand = merged.brand.replace(/\.(com|net|org|co)$/i, "");
+    } else if (/-production$/i.test(merged.brand)) {
+      merged.brand =
+        brandFromHostname(pageUrl.hostname) ?? merged.brand.replace(/-production$/i, "");
     }
   }
   if (merged.brand && isMarketplaceBrand(merged.brand)) {
