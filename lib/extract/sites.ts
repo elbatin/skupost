@@ -1,0 +1,146 @@
+import type { ProductDraft } from "@/lib/extract/types";
+
+function text(el: Element | null | undefined): string {
+  return el?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+}
+
+function decodeEntities(value: string): string {
+  return value
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ");
+}
+
+function parseMoney(raw: string): { price?: string; currency?: string } {
+  const compact = raw.replace(/\s+/g, " ").trim();
+  if (!compact) return {};
+  let currency: string | undefined;
+  if (/₺|tl\b|try\b/i.test(compact)) currency = "TRY";
+  else if (/\$|usd\b/i.test(compact)) currency = "USD";
+  else if (/€|eur\b/i.test(compact)) currency = "EUR";
+  else if (/£|gbp\b/i.test(compact)) currency = "GBP";
+  const digits = compact.replace(/[^\d,.]/g, "");
+  if (!digits) return { currency };
+  const normalized = digits.includes(",") && !digits.includes(".")
+    ? digits.replace(",", ".")
+    : digits.includes(",") && digits.includes(".")
+      ? digits.replace(/\./g, "").replace(",", ".")
+      : digits;
+  const amount = Number.parseFloat(normalized);
+  if (!Number.isFinite(amount)) return { currency };
+  return { price: String(amount), currency };
+}
+
+function amazonHost(hostname: string): boolean {
+  return /(^|\.)amazon\.(com|com\.tr|co\.uk|de|fr|it|es|ca|com\.mx|com\.au|co\.jp|in|ae|sa|nl|se|pl|eg|sg|com\.be|com\.br)$/i.test(
+    hostname,
+  );
+}
+
+export function parseAmazon(
+  _document: Document | null,
+  html: string,
+  pageUrl: URL,
+): Partial<ProductDraft> {
+  if (!amazonHost(pageUrl.hostname)) return {};
+
+  const titleMatch = html.match(/id="productTitle"[^>]*>\s*([^<]+)/i);
+  const title = titleMatch?.[1]
+    ? decodeEntities(titleMatch[1].replace(/\s+/g, " ").trim())
+    : undefined;
+
+  const bulletBlock = html.match(/id="feature-bullets"[\s\S]{0,20000}/i)?.[0] ?? "";
+  const bullets = [...bulletBlock.matchAll(/class="a-list-item">\s*([^<]{8,})/gi)]
+    .map((m) => decodeEntities(m[1].replace(/\s+/g, " ").trim()))
+    .filter((line) => !/javascript|see more|aşağıdaki/i.test(line));
+  const description = [...new Set(bullets)].join(" ").trim() || undefined;
+
+  const storeHref = html.match(/href="\/stores\/([^/?"]+)/i);
+  const bylineInner = html.match(/id="bylineInfo"[^>]*>\s*([^<]+)/i)?.[1];
+  let brand = storeHref?.[1]
+    ? decodeEntities(storeHref[1].replace(/([a-z])([A-Z])/g, "$1 $2"))
+    : bylineInner
+      ? decodeEntities(bylineInner.replace(/\s+/g, " ").trim())
+      : "";
+  brand = brand
+    .replace(/&rsquo;u ziyaret edin/gi, "")
+    .replace(/^(visit the|brand:|marka:|marque\s*:|marca:)\s*/i, "")
+    .replace(/\s+store$/i, "")
+    .trim();
+
+  const offscreen = html.match(/class="a-offscreen">\s*([^<]+)/i)?.[1] ?? "";
+  let money = parseMoney(decodeEntities(offscreen));
+  const amountMatch = html.match(/"priceAmount"\s*:\s*([0-9]+(?:\.[0-9]+)?)/);
+  if (!money.price && amountMatch) money = { ...money, price: amountMatch[1] };
+  if (!money.currency) {
+    if (/amazon\.com\.tr/i.test(pageUrl.hostname) || /₺|TL/i.test(offscreen)) money.currency = "TRY";
+    else if (/amazon\.co\.uk/i.test(pageUrl.hostname)) money.currency = "GBP";
+    else if (/amazon\.(de|fr|it|es|nl)/i.test(pageUrl.hostname)) money.currency = "EUR";
+    else if (/amazon\.com(\.|$)/i.test(pageUrl.hostname)) money.currency = "USD";
+  }
+
+  const hiRes = html.match(/"hiRes"\s*:\s*"(https:[^"]+)"/);
+  const image_url = hiRes ? hiRes[1].replace(/\\u002F/g, "/") : undefined;
+
+  return {
+    title,
+    description,
+    price: money.price,
+    currency: money.currency,
+    image_url,
+    brand: brand || undefined,
+  };
+}
+
+export function parseEtsy(document: Document, pageUrl: URL): Partial<ProductDraft> {
+  if (!/(^|\.)etsy\.com$/i.test(pageUrl.hostname)) return {};
+  const title =
+    text(document.querySelector("h1[data-buy-box-listing-title], h1")) ||
+    document.querySelector('meta[property="og:title"]')?.getAttribute("content") ||
+    undefined;
+  const priceText =
+    text(document.querySelector("[data-buy-box-region='price'] p, .wt-text-title-larger")) ||
+    document.querySelector('meta[property="product:price:amount"]')?.getAttribute("content") ||
+    "";
+  const money = parseMoney(priceText);
+  const description =
+    text(document.querySelector("[data-id='description-text'], #wt-content-toggle-product-details-read-more")) ||
+    document.querySelector('meta[property="og:description"]')?.getAttribute("content") ||
+    undefined;
+  const image =
+    document.querySelector('meta[property="og:image"]')?.getAttribute("content") || undefined;
+  const brand = text(document.querySelector("a[href*='/shop/']")) || undefined;
+  return {
+    title,
+    description,
+    price: money.price,
+    currency: money.currency,
+    image_url: image,
+    brand,
+  };
+}
+
+export function parseMicrodata(document: Document): Partial<ProductDraft> {
+  const name = document.querySelector('[itemprop="name"]');
+  const desc = document.querySelector('[itemprop="description"]');
+  const price = document.querySelector('[itemprop="price"], [itemprop="lowPrice"]');
+  const currency = document.querySelector('[itemprop="priceCurrency"]');
+  const brand = document.querySelector('[itemprop="brand"]');
+  const image = document.querySelector('[itemprop="image"]');
+  const imageUrl =
+    image?.getAttribute("src") ||
+    image?.getAttribute("content") ||
+    image?.getAttribute("href") ||
+    undefined;
+  return {
+    title: text(name) || undefined,
+    description: text(desc) || undefined,
+    price: price?.getAttribute("content") || text(price) || undefined,
+    currency: currency?.getAttribute("content") || text(currency) || undefined,
+    image_url: imageUrl,
+    brand: text(brand) || brand?.getAttribute("content") || undefined,
+  };
+}

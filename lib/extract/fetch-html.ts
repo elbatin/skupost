@@ -8,8 +8,8 @@ import {
   resolvePublicAddresses,
 } from "@/lib/extract/ssrf";
 
-const MAX_BYTES = 2_097_152;
-const TIMEOUT_MS = 8_000;
+const MAX_BYTES = 4_194_304;
+const TIMEOUT_MS = 18_000;
 const MAX_REDIRECTS = 5;
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -78,8 +78,21 @@ async function readLimitedBody(response: Response): Promise<Uint8Array> {
   return Buffer.concat(chunks);
 }
 
+function canonicalizeProductUrl(url: URL): URL {
+  const host = url.hostname.toLowerCase();
+  if (/(^|\.)amazon\./.test(host)) {
+    const dp = url.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i);
+    if (dp) {
+      const next = new URL(url.origin);
+      next.pathname = `/dp/${dp[1].toUpperCase()}`;
+      return next;
+    }
+  }
+  return url;
+}
+
 export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUrl: URL }> {
-  let current = parsePublicHttpUrl(rawUrl);
+  let current = canonicalizeProductUrl(parsePublicHttpUrl(rawUrl));
   await assertPublicHostname(current.hostname);
 
   const deadline = AbortSignal.timeout(TIMEOUT_MS);
@@ -95,7 +108,9 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
           "user-agent": USER_AGENT,
           accept:
             "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-          "accept-language": "en-US,en;q=0.9",
+          "accept-language": current.hostname.endsWith(".tr")
+            ? "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7"
+            : "en-US,en;q=0.9",
           "accept-encoding": "gzip, deflate, br",
           "cache-control": "no-cache",
           "upgrade-insecure-requests": "1",

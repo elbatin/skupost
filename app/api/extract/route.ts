@@ -1,4 +1,6 @@
 import { extractProduct } from "@/lib/extract";
+
+export const maxDuration = 60;
 import { allowExtract, clientIp, generateLimitConfigured } from "@/lib/ai/rate-limit";
 import { csrfRejected, sameOriginMutatingRequest } from "@/lib/http/csrf";
 import {

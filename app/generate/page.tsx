@@ -51,7 +51,7 @@ export default async function GeneratePage({
         <h1 className="font-heading text-h1 font-bold">Generate</h1>
       </div>
       <p className="max-w-measure text-body">
-        Paste a product link first. Details stay collapsed until we fill them, or until you enter them by hand. Voice stays on this page.
+        Paste a product page — Amazon, Etsy, Shopify, or any public listing. We fill the name, description, price, and brand. Then generate a week of copy.
       </p>
       <GenerateForm
         initialTone={initialTone}

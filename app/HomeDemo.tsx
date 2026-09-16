@@ -202,8 +202,8 @@ export function HomeDemo({
             .
           </h1>
           <p className="max-w-measure text-body">
-            For shops that already have a product page. Paste the link — get a week of
-            Reels scripts, Stories, captions, and ads you can copy today. You still
+            Built for shops with a product page on Amazon, Etsy, Shopify, or anywhere
+            public. Paste the link. Get seven days of copy you can post. You still
             shoot the photos.
           </p>
           <form

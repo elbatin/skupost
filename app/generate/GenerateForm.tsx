@@ -241,7 +241,25 @@ export function GenerateForm({
       >
         {detailsOpen ? "Hide details" : "Enter details by hand"}
       </button>
-      <p className="text-small">{filledHint}</p>
+      {draft.title.trim() ? (
+        <div className="flex flex-col gap-space-2">
+          <p className="font-heading text-h3 font-semibold break-words">{draft.title.trim()}</p>
+          {draft.price ? (
+            <p className="text-small">
+              {draft.price}
+              {draft.currency ? ` ${draft.currency}` : ""}
+              {draft.brand ? ` · ${draft.brand}` : ""}
+            </p>
+          ) : draft.brand ? (
+            <p className="text-small">{draft.brand}</p>
+          ) : null}
+          {draft.description ? (
+            <p className="text-small break-words">{draft.description.slice(0, 280)}{draft.description.length > 280 ? "…" : ""}</p>
+          ) : null}
+        </div>
+      ) : (
+        <p className="text-small">{filledHint}</p>
+      )}
       {thinInput ? (
         <p className="text-small">
           This listing is thin. Add a short description by hand, then Generate — the posts stay closer to the product.

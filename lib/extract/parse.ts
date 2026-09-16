@@ -1,4 +1,5 @@
 import { parseHTML } from "linkedom";
+import { parseAmazon, parseEtsy, parseMicrodata } from "@/lib/extract/sites";
 import type { ProductDraft } from "@/lib/extract/types";
 
 type JsonValue = null | string | number | boolean | JsonValue[] | { [key: string]: JsonValue };
@@ -139,10 +140,25 @@ function fillEmpty(target: Partial<ProductDraft>, source: Partial<ProductDraft>)
 }
 
 export function parseProductHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
+  const amazon = parseAmazon(null, html, pageUrl);
+  if (amazon.title || /(^|\.)amazon\./i.test(pageUrl.hostname)) {
+    if (amazon.title) amazon.title = cleanProductTitle(amazon.title);
+    if (amazon.description) {
+      amazon.description = amazon.description.replace(/\s+/g, " ").trim().slice(0, 4000);
+    }
+    return amazon;
+  }
+
   const { document } = parseHTML(html);
   const merged: Partial<ProductDraft> = {};
+  fillEmpty(merged, parseEtsy(document, pageUrl));
   fillEmpty(merged, parseJsonLd(document));
+  fillEmpty(merged, parseMicrodata(document));
   fillEmpty(merged, parseOpenGraph(document, pageUrl));
   fillEmpty(merged, parseHtmlFallback(document));
+  if (merged.title) merged.title = cleanProductTitle(merged.title);
+  if (merged.description) {
+    merged.description = merged.description.replace(/\s+/g, " ").trim().slice(0, 4000);
+  }
   return merged;
 }
