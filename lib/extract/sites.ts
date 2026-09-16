@@ -145,6 +145,10 @@ export function parseAmazon(
   const amountMatch = html.match(/"priceAmount"\s*:\s*([0-9]+(?:\.[0-9]+)?)/);
   if (!money.price && amountMatch) money = { ...money, price: amountMatch[1] };
   if (!money.price) {
+    const display = html.match(/"displayPrice"\s*:\s*"([^"]+)"/)?.[1];
+    if (display) money = { ...money, ...parseMoney(decodeEntities(display)) };
+  }
+  if (!money.price) {
     const whole = html.match(/class="a-price-whole">\s*([^<]+)/i)?.[1];
     const frac = html.match(/class="a-price-fraction">\s*([^<]+)/i)?.[1];
     if (whole) {

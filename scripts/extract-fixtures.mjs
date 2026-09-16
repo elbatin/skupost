@@ -196,6 +196,14 @@ const amazonCode = parseAmazon(
 );
 assert.equal(amazonCode.price, "12");
 assert.equal(amazonCode.currency, "JPY");
+
+const amazonDisplay = parseAmazon(
+  null,
+  `<span id="productTitle">Tote</span>"displayPrice":"£19.50"`,
+  new URL("https://www.amazon.co.uk/dp/B0D3HLNGT8"),
+);
+assert.equal(amazonDisplay.price, "19.5");
+assert.equal(amazonDisplay.currency, "GBP");
 assert.equal(amazonWhole.currency, "TRY");
 
 const amazonTitleAlt = parseAmazon(
