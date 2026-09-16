@@ -253,6 +253,19 @@ export function HomeDemo({
                   Read: {product.title}
                   {product.price ? ` · ${product.price}${product.currency ? ` ${product.currency}` : ""}` : ""}
                 </p>
+                <p className="text-small">
+                  Filled:{" "}
+                  {[
+                    "name",
+                    product.description ? "description" : null,
+                    product.price ? "price" : null,
+                    product.brand ? "brand" : null,
+                    product.image_url ? "image" : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                  .
+                </p>
               </div>
             ) : null}
           </form>
