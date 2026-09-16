@@ -34,7 +34,7 @@ export const EXTRACT_MESSAGES: Record<ExtractErrorCode, string> = {
   fetch_failed:
     "The product page could not be reached. Check the link and try Generate again, or enter the details by hand.",
   blocked_by_site:
-    "This shop blocked automated reads. Paste a product page from a shop that allows it, or enter the details by hand.",
+    "This shop blocked the read (captcha or login wall). Open the product page in your browser, copy the name and description by hand, then Generate.",
   no_title:
     "No product name was found on that page. Enter the name and other details by hand.",
   rate_limited:

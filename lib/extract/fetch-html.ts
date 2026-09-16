@@ -81,7 +81,7 @@ async function readLimitedBody(response: Response): Promise<Uint8Array> {
 function canonicalizeProductUrl(url: URL): URL {
   const host = url.hostname.toLowerCase();
   if (/(^|\.)amazon\./.test(host)) {
-    const dp = url.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i);
+    const dp = url.pathname.match(/(?:\/dp\/|\/gp\/product\/)([A-Z0-9]{10})/i);
     if (dp) {
       const next = new URL(url.origin);
       next.pathname = `/dp/${dp[1].toUpperCase()}`;

@@ -124,7 +124,10 @@ export function GenerateForm({
         return;
       }
       setDraft(payload.product);
-      setDetailsOpen(true);
+      const filled =
+        Boolean(payload.product.title?.trim()) &&
+        Boolean(payload.product.description?.trim() || payload.product.price?.trim());
+      setDetailsOpen(!filled);
     } catch {
       setError(EXTRACT_MESSAGES.fetch_failed);
     } finally {
