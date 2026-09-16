@@ -191,6 +191,10 @@ export function parseAmazon(
     }
   }
   if (!image_url) {
+    const large = html.match(/"large"\s*:\s*"(https:[^"]+)"/);
+    image_url = large?.[1]?.replace(/\\u002F/g, "/");
+  }
+  if (!image_url) {
     image_url = html.match(/id="landingImage"[^>]*src="(https:[^"]+)"/i)?.[1];
   }
 
