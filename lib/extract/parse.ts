@@ -169,6 +169,9 @@ function brandFromHostname(hostname: string): string | undefined {
   if (host.includes("tuftandneedle")) return "Tuft & Needle";
   if (host.includes("nectarsleep")) return "Nectar";
   if (host.includes("brooklinen")) return "Brooklinen";
+  if (host.includes("fitbit.com")) return "Fitbit";
+  if (host.includes("amazfit.com")) return "Amazfit";
+  if (host.includes("garmin.com")) return "Garmin";
   return undefined;
 }
 
