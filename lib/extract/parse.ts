@@ -115,6 +115,8 @@ export function isJunkProductTitle(title: string): boolean {
   if (/introducing steam deck/i.test(t)) return true;
   if (/\bon steam$/i.test(t) && t.length < 40) return true;
   if (/^mango shop$/i.test(t)) return true;
+  if (/can't find a product|discover your next holy grai/i.test(t)) return true;
+  if (/the destination to explore your beauty/i.test(t)) return true;
   return false;
 }
 
