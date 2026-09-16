@@ -168,9 +168,15 @@ export function GenerateForm({
       const filled =
         Boolean(payload.product.title?.trim()) &&
         Boolean(payload.product.description?.trim() || payload.product.price?.trim());
-      setDetailsOpen(!filled);
+      const thin = (payload.product.description?.trim().length ?? 0) < 80;
+      setDetailsOpen(!filled || thin);
       window.setTimeout(() => {
-        voiceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (thin) {
+          descriptionRef.current?.focus();
+          descriptionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        } else {
+          voiceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
       }, 50);
     } catch {
       setError(EXTRACT_MESSAGES.fetch_failed);
