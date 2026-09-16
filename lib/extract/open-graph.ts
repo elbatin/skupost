@@ -50,7 +50,8 @@ function parseTwitterMoney(html: string): { price?: string; currency?: string } 
 }
 
 export function parseOpenGraphFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
-  const image = meta(html, "og:image:secure_url") ?? meta(html, "og:image");
+  const image =
+    meta(html, "og:image:secure_url") ?? meta(html, "og:image") ?? meta(html, "twitter:image");
   let image_url: string | undefined;
   if (image) {
     try {

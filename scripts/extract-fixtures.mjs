@@ -584,5 +584,17 @@ assert.equal(cerave.price, "15.99");
 assert.equal(cerave.currency, "USD");
 assert.equal(cerave.brand, "CeraVe");
 
+const ceraveCream = parseCeraveFromHtml(
+  `<h1 class="pdp-heading">Moisturizing Cream</h1>
+<p class="product-details__price"> $14.99 </p>
+<meta name="twitter:image" content="https://www.cerave.com/-/media/cream.jpg">
+<div class="product-details__description"><p>Our Moisturizing Cream is a rich, non-greasy moisturizer with ceramides.</p></div>`,
+  new URL("https://www.cerave.com/skincare/moisturizers/moisturizing-cream"),
+);
+assert.equal(ceraveCream.title, "Moisturizing Cream");
+assert.equal(ceraveCream.price, "14.99");
+assert.match(ceraveCream.description ?? "", /ceramides/);
+assert.equal(ceraveCream.image_url, "https://www.cerave.com/-/media/cream.jpg");
+
 console.log("extract fixtures ok");
 

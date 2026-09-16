@@ -548,10 +548,24 @@ export function parseShopifyFromHtml(html: string): Partial<ProductDraft> {
 
 export function parseCeraveFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
   if (!/(^|\.)cerave\.com$/i.test(pageUrl.hostname)) return {};
+  const title =
+    html.match(/class="pdp-heading"[^>]*>\s*([^<]+)/i)?.[1] ??
+    html.match(/<title[^>]*>([^<]+)/i)?.[1];
   const priceText = html.match(/class="product-details__price"[^>]*>\s*([^<]+)/i)?.[1];
   const money = parseMoney(decodeEntities(priceText ?? ""));
-  const image = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1];
+  const image =
+    html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1] ??
+    html.match(/(?:property|name)=["']twitter:image["'][^>]*content=["']([^"']+)/i)?.[1] ??
+    html.match(/content=["']([^"']+)["'][^>]*(?:property|name)=["']twitter:image["']/i)?.[1];
+  const description = html
+    .match(/class="product-details__description"[^>]*>([\s\S]{40,2500})/i)?.[1]
+    ?.replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   return {
+    title: title ? decodeEntities(title.replace(/\s+/g, " ").trim()) : undefined,
+    description: description ? decodeEntities(description).slice(0, 2000) : undefined,
     price: money.price,
     currency: money.currency ?? (money.price ? "USD" : undefined),
     image_url: unescapeImageUrl(image),

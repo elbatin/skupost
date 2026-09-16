@@ -40,7 +40,7 @@ function decodeTitleEntities(value: string): string {
 export function cleanProductTitle(raw: string): string {
   let title = decodeTitleEntities(raw).replace(/\s+/g, " ").trim();
   title = title.replace(
-    /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol|uniqlo|newegg)[^]*$/i,
+    /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol|uniqlo|newegg|cerave|lubriderm|aquaphor)[^]*$/i,
     "",
   );
   title = title.replace(/\s+:\s+amazon\.com[^]*$/i, "");
