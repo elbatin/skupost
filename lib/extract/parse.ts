@@ -10,6 +10,7 @@ import {
   parseShopifyFromHtml,
   parseTargetFromHtml,
   parseTrendyolFromHtml,
+  parseUniqloFromHtml,
   parseWalmartFromHtml,
   parseWayfairFromHtml,
 } from "./sites";
@@ -173,6 +174,7 @@ export function parseProductHtml(html: string, pageUrl: URL): Partial<ProductDra
   fillEmpty(merged, parseHepsiburadaFromHtml(html, pageUrl));
   fillEmpty(merged, parseTrendyolFromHtml(html, pageUrl));
   fillEmpty(merged, parseWayfairFromHtml(html, pageUrl));
+  fillEmpty(merged, parseUniqloFromHtml(html, pageUrl));
   fillEmpty(merged, parseNeweggFromHtml(html, pageUrl));
   fillEmpty(merged, parseShopifyFromHtml(html));
   fillEmpty(merged, parseJsonLdFromHtml(html));

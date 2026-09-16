@@ -11,6 +11,7 @@ import {
   parseWalmartFromHtml,
   parseWayfairFromHtml,
   parseNeweggFromHtml,
+  parseUniqloFromHtml,
 } from "../lib/extract/sites.ts";
 import { parseJsonLdFromHtml } from "../lib/extract/json-ld.ts";
 import { parseOpenGraphFromHtml } from "../lib/extract/open-graph.ts";
@@ -548,6 +549,17 @@ const uniqloOg = parseOpenGraphFromHtml(
 );
 assert.equal(cleanProductTitle(uniqloOg.title ?? ""), "Unisex SUPIMA Cotton T-Shirt");
 assert.equal(uniqloOg.image_url, "https://image.uniqlo.com/tee.jpg");
+
+const uniqlo = parseUniqloFromHtml(
+  `<meta property="og:title" content="Unisex SUPIMA Cotton T-Shirt | UNIQLO US">
+<meta property="og:image" content="https://image.uniqlo.com/tee.jpg">
+{"prices":{"base":{"currency":{"code":"USD","symbol":"$"},"value":24.9},"promo":null},"shortDescription":"100% SUPIMA cotton with a premium texture."}`,
+  new URL("https://www.uniqlo.com/us/en/products/E455365-000/00"),
+);
+assert.equal(uniqlo.price, "24.9");
+assert.equal(uniqlo.currency, "USD");
+assert.match(uniqlo.description ?? "", /SUPIMA cotton/);
+assert.equal(uniqlo.brand, "Uniqlo");
 
 console.log("extract fixtures ok");
 

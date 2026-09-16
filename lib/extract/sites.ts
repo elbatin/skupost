@@ -546,6 +546,26 @@ export function parseShopifyFromHtml(html: string): Partial<ProductDraft> {
   }
 }
 
+export function parseUniqloFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
+  if (!/(^|\.)uniqlo\.com$/i.test(pageUrl.hostname)) return {};
+  const title =
+    html.match(/"name"\s*:\s*"(SUPIMA[^"\\]{0,80}|[^"\\]{8,80}T-Shirt)"/)?.[1] ??
+    html.match(/property=["']og:title["'][^>]*content=["']([^"']+)/i)?.[1];
+  const description = html.match(/"shortDescription"\s*:\s*"((?:\\.|[^"\\]){12,400})"/)?.[1];
+  const priceBlock = html.match(/"prices"\s*:\s*\{\s*"base"\s*:\s*\{[\s\S]{0,240}/)?.[0] ?? "";
+  const price = priceBlock.match(/"value"\s*:\s*([0-9.]+)/)?.[1];
+  const currency = priceBlock.match(/"code"\s*:\s*"([A-Z]{3})"/)?.[1];
+  const image = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1];
+  return {
+    title: title ? unescapeJsonString(title) : undefined,
+    description: description ? unescapeJsonString(description) : undefined,
+    price: price || undefined,
+    currency: currency || (price ? "USD" : undefined),
+    image_url: unescapeImageUrl(image),
+    brand: "Uniqlo",
+  };
+}
+
 export function parseHepsiburadaFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
   if (!/(^|\.)hepsiburada\.com$/i.test(pageUrl.hostname)) return {};
   const title =
