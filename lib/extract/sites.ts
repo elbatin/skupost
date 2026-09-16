@@ -46,9 +46,14 @@ export function parseAmazon(
   if (!amazonHost(pageUrl.hostname)) return {};
 
   const titleMatch = html.match(/id="productTitle"[^>]*>\s*([^<]+)/i);
-  const title = titleMatch?.[1]
+  let title = titleMatch?.[1]
     ? decodeEntities(titleMatch[1].replace(/\s+/g, " ").trim())
     : undefined;
+  if (!title) {
+    const alt = html.match(/id="title"[^>]*>\s*([^<]{8,120})/i)?.[1];
+    const cleaned = alt ? decodeEntities(alt.replace(/\s+/g, " ").trim()) : "";
+    if (cleaned && !/^amazon/i.test(cleaned)) title = cleaned;
+  }
 
   const bulletBlock = html.match(/id="feature-bullets"[\s\S]{0,20000}/i)?.[0] ?? "";
   const bullets = [...bulletBlock.matchAll(/class="a-list-item">\s*([^<]{8,})/gi)]

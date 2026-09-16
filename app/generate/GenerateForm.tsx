@@ -279,6 +279,19 @@ export function GenerateForm({
           {draft.description ? (
             <p className="text-small break-words">{draft.description.slice(0, 280)}{draft.description.length > 280 ? "…" : ""}</p>
           ) : null}
+          <p className="text-small">
+            Filled:{" "}
+            {[
+              "name",
+              draft.description ? "description" : null,
+              draft.price ? "price" : null,
+              draft.brand ? "brand" : null,
+              draft.image_url ? "image" : null,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+            .
+          </p>
         </div>
       ) : (
         <p className="text-small">{filledHint}</p>

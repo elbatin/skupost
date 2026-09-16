@@ -135,6 +135,13 @@ const extra = parseJsonLdFromHtml(
   `<script type="application/ld+json">{"@type":"Product","offers":{"price":"99","priceCurrency":"TRY"}}</script>`,
 );
 assert.equal(amazonThin.title, "Askı");
+
+const amazonTitleAlt = parseAmazon(
+  null,
+  `<span id="title">  Garden Hose 50 ft  </span>`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.equal(amazonTitleAlt.title, "Garden Hose 50 ft");
 assert.equal(amazonThin.price, undefined);
 assert.equal(extra.price, "99");
 
