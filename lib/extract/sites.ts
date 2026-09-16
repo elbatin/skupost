@@ -61,7 +61,7 @@ export function parseAmazon(
     .map((m) => decodeEntities(m[1].replace(/\s+/g, " ").trim()))
     .filter(
       (line) =>
-        !/javascript|see more|see less|daha fazla|aşağıdaki|make sure this fits|ürünün bu|expander|by placing your order|sipariş vererek/i.test(
+        !/javascript|see more|see less|daha fazla|aşağıdaki|make sure this fits|ürünün bu|expander|by placing your order|sipariş vererek|click to|tıklayın/i.test(
           line,
         ),
     );

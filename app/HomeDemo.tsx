@@ -231,6 +231,7 @@ export function HomeDemo({
                 onChange={(event) => setLink(event.target.value)}
                 placeholder="https://www.amazon.com/dp/…"
                 required
+                disabled={phase === "reading" || phase === "writing"}
               />
             </div>
             <GeneratePostsButton phase={phase} />
