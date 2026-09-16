@@ -277,7 +277,7 @@ export function GenerateForm({
             <p className="text-small">{draft.brand}</p>
           ) : null}
           {draft.description ? (
-            <p className="text-small break-words">{draft.description.slice(0, 280)}{draft.description.length > 280 ? "…" : ""}</p>
+            <p className="text-small break-words">{draft.description.slice(0, 420)}{draft.description.length > 420 ? "…" : ""}</p>
           ) : null}
           <p className="text-small">
             Filled:{" "}
