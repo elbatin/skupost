@@ -8,6 +8,7 @@ type PolarSubscription = {
   customer_id?: string;
   productId?: string;
   product_id?: string;
+  cancelAtPeriodEnd?: boolean;
   currentPeriodStart?: string | Date | null;
   current_period_start?: string | Date | null;
   currentPeriodEnd?: string | Date | null;
@@ -33,6 +34,10 @@ function ts(value: unknown): string | null {
   return null;
 }
 
+function flag(value: unknown): boolean {
+  return value === true;
+}
+
 function subscriptionFromEvent(event: { type: string; data?: unknown }): PolarSubscription {
   const data = asRecord(event.data) ?? {};
   const nested = asRecord(data.subscription) ?? data;
@@ -48,6 +53,7 @@ function subscriptionFromEvent(event: { type: string; data?: unknown }): PolarSu
     currentPeriodEnd: (nested.currentPeriodEnd ??
       nested.current_period_end ??
       null) as string | Date | null,
+    cancelAtPeriodEnd: flag(nested.cancelAtPeriodEnd ?? nested.cancel_at_period_end),
     customer: customer
       ? {
           id: str(customer.id),
@@ -78,6 +84,7 @@ export async function handlePolarEvent(event: { id?: string; type: string; data?
     "subscription.created",
     "subscription.updated",
     "subscription.canceled",
+    "subscription.uncanceled",
     "subscription.revoked",
   ]);
   if (!known.has(event.type)) return;
@@ -101,11 +108,15 @@ export async function handlePolarEvent(event: { id?: string; type: string; data?
   const periodEnd = ts(sub.currentPeriodEnd);
   const plan = planForProductId(sub.productId);
 
-  if (event.type === "subscription.created" || event.type === "subscription.updated") {
+  if (
+    event.type === "subscription.created" ||
+    event.type === "subscription.updated" ||
+    event.type === "subscription.uncanceled"
+  ) {
     const status =
       sub.status === "past_due"
         ? "past_due"
-        : sub.status === "canceled"
+        : sub.cancelAtPeriodEnd || sub.status === "canceled"
           ? "canceled"
           : "active";
     if (userId) {

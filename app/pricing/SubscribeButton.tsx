@@ -11,11 +11,13 @@ export function SubscribeButton({
   variant,
   signedIn,
   action,
+  label: labelOverride,
 }: {
   plan: "starter" | "pro";
   variant: "primary" | "secondary";
   signedIn: boolean;
   action: PricingAction;
+  label?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +34,7 @@ export function SubscribeButton({
     return <p className="text-small">Included in Pro</p>;
   }
 
-  const label = action === "upgrade" ? "Upgrade" : "Subscribe";
+  const label = labelOverride ?? (action === "upgrade" ? "Upgrade" : "Subscribe");
   const loginNext = "/pricing";
 
   async function onClick() {

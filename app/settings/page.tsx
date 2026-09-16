@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { SettingsForm } from "@/app/settings/SettingsForm";
 import { PageShell } from "@/components/PageShell";
-import { getBillingPlan } from "@/lib/billing/entitlement";
+import { getSubscriptionView } from "@/lib/billing/subscription";
 import { createClient } from "@/lib/supabase/server";
 import type { BrandTone } from "@/lib/ai/types";
 
@@ -17,7 +17,8 @@ export default async function SettingsPage() {
     .select("email, brand_tone")
     .eq("id", user.id)
     .maybeSingle();
-  const { plan } = await getBillingPlan();
+
+  const subscription = await getSubscriptionView();
 
   const tone = (profile?.brand_tone ?? "direct") as BrandTone;
   const safeTone: BrandTone =
@@ -31,8 +32,8 @@ export default async function SettingsPage() {
       </p>
       <SettingsForm
         email={profile?.email ?? user.email ?? ""}
-        plan={plan}
         initialTone={safeTone}
+        subscription={subscription}
       />
     </PageShell>
   );
