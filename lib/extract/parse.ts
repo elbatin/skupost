@@ -98,6 +98,19 @@ function isMarketplaceBlurb(text: string): boolean {
   );
 }
 
+function brandFromHostname(hostname: string): string | undefined {
+  const host = hostname.toLowerCase().replace(/^www\./, "");
+  if (host.includes("thenorthface")) return "The North Face";
+  if (host.includes("uniqlo")) return "Uniqlo";
+  if (host.includes("apple.com")) return "Apple";
+  if (host.includes("nike.com")) return "Nike";
+  if (host.includes("ikea.")) return "IKEA";
+  if (host.includes("gymshark")) return "Gymshark";
+  if (host.includes("allbirds")) return "Allbirds";
+  if (host.includes("rothys")) return "Rothy's";
+  return undefined;
+}
+
 function isMarketplaceBrand(brand: string): boolean {
   const compact = brand.toLowerCase().replace(/[^a-z]/g, "");
   return (
@@ -155,12 +168,14 @@ export function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<Pro
   if (merged.brand) {
     const cut = merged.brand.split("|")[0]?.trim();
     if (cut) merged.brand = cut;
+    if (/^https?:\/\//i.test(merged.brand)) {
+      merged.brand = brandFromHostname(pageUrl.hostname) ?? undefined;
+    }
   }
   if (merged.brand && isMarketplaceBrand(merged.brand)) {
     merged.brand = undefined;
   }
-  if (!merged.brand && /uniqlo\./i.test(pageUrl.hostname)) merged.brand = "Uniqlo";
-  if (!merged.brand && /apple\.com$/i.test(pageUrl.hostname)) merged.brand = "Apple";
+  if (!merged.brand) merged.brand = brandFromHostname(pageUrl.hostname);
   return merged;
 }
 
