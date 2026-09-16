@@ -2,6 +2,7 @@ import { parseJsonLdFromHtml } from "./json-ld";
 import { parseOpenGraphFromHtml } from "./open-graph";
 import {
   parseAmazon,
+  parseBagguFromHtml,
   parseEbayFromHtml,
   parseEtsyFromHtml,
   parseHepsiburadaFromHtml,
@@ -192,6 +193,7 @@ export function parseProductHtml(html: string, pageUrl: URL): Partial<ProductDra
   fillEmpty(merged, parseTrendyolFromHtml(html, pageUrl));
   fillEmpty(merged, parseWayfairFromHtml(html, pageUrl));
   fillEmpty(merged, parseUniqloFromHtml(html, pageUrl));
+  fillEmpty(merged, parseBagguFromHtml(html, pageUrl));
   fillEmpty(merged, parseNeweggFromHtml(html, pageUrl));
   fillEmpty(merged, parseShopifyFromHtml(html));
   fillEmpty(merged, parseJsonLdFromHtml(html));

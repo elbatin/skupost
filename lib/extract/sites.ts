@@ -546,6 +546,24 @@ export function parseShopifyFromHtml(html: string): Partial<ProductDraft> {
   }
 }
 
+export function parseBagguFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
+  if (!/(^|\.)baggu\.com$/i.test(pageUrl.hostname)) return {};
+  const lines = [
+    ...html.matchAll(/"text"\s*:\s*"((?:\\.|[^"\\]){12,220})"/g),
+  ]
+    .map((m) => unescapeJsonString(m[1] ?? ""))
+    .filter(
+      (line) =>
+        line &&
+        !/add to cart|free shipping|sign up|newsletter|privacy|cookie/i.test(line) &&
+        /bag|hold|ripstop|grocery|nylon|wash|carry|tote|weight|machine/i.test(line),
+    );
+  const unique = [...new Set(lines)].slice(0, 8);
+  return {
+    description: unique.length ? unique.join(" ") : undefined,
+  };
+}
+
 export function parseUniqloFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
   if (!/(^|\.)uniqlo\.com$/i.test(pageUrl.hostname)) return {};
   const title =

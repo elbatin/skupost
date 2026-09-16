@@ -12,6 +12,7 @@ import {
   parseWayfairFromHtml,
   parseNeweggFromHtml,
   parseUniqloFromHtml,
+  parseBagguFromHtml,
 } from "../lib/extract/sites.ts";
 import { parseJsonLdFromHtml } from "../lib/extract/json-ld.ts";
 import { parseOpenGraphFromHtml } from "../lib/extract/open-graph.ts";
@@ -560,6 +561,16 @@ assert.equal(uniqlo.price, "24.9");
 assert.equal(uniqlo.currency, "USD");
 assert.match(uniqlo.description ?? "", /SUPIMA cotton/);
 assert.equal(uniqlo.brand, "Uniqlo");
+
+const baggu = parseBagguFromHtml(
+  `{"text":"Our reusable bag isn't just for the grocery store, it's for everywhere and hauls almost anything."}
+{"text":"Holds up to 50lbs "}
+{"text":"Sign up for our newsletter"}`,
+  new URL("https://www.baggu.com/products/standard-baggu"),
+);
+assert.match(baggu.description ?? "", /reusable bag/);
+assert.match(baggu.description ?? "", /50lbs/);
+assert.equal(/newsletter/i.test(baggu.description ?? ""), false);
 
 console.log("extract fixtures ok");
 
