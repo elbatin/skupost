@@ -39,6 +39,6 @@ export function parseOpenGraphFromHtml(html: string, pageUrl: URL): Partial<Prod
     price: meta(html, "product:price:amount") ?? meta(html, "og:price:amount"),
     currency: meta(html, "product:price:currency") ?? meta(html, "og:price:currency"),
     image_url,
-    brand: meta(html, "product:brand") ?? meta(html, "og:site_name"),
+    brand: meta(html, "product:brand"),
   };
 }

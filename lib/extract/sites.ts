@@ -153,6 +153,24 @@ export function parseItempropFromHtml(html: string): Partial<ProductDraft> {
   };
 }
 
+export function parseTargetFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
+  if (!/(^|\.)target\.com$/i.test(pageUrl.hostname)) return {};
+  const title =
+    html.match(/data-test=["']product-title["'][^>]*>\s*([^<]+)/i)?.[1] ??
+    html.match(/itemprop=["']name["'][^>]*>\s*([^<]+)/i)?.[1];
+  const price = html.match(/data-test=["']product-price["'][^>]*>\s*([^<]+)/i)?.[1];
+  const money = parseMoney(decodeEntities(price ?? ""));
+  const image = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1];
+  const brand = html.match(/data-test=["']shop-all-brand["'][^>]*>\s*([^<]+)/i)?.[1];
+  return {
+    title: title ? decodeEntities(title.replace(/\s+/g, " ").trim()) : undefined,
+    price: money.price,
+    currency: money.currency ?? "USD",
+    image_url: image,
+    brand: brand ? decodeEntities(brand.replace(/\s+/g, " ").trim()) : undefined,
+  };
+}
+
 export function parseWalmartFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
   if (!/(^|\.)walmart\.com$/i.test(pageUrl.hostname)) return {};
   const title =

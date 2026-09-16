@@ -221,7 +221,7 @@ export function GenerateForm({
           label="Product link"
           value={link}
           onChange={(event) => setLink(event.target.value)}
-          placeholder="https://"
+          placeholder="https://www.amazon.com/dp/…"
         />
         <Button type="submit" variant="primary" fullWidth loading={extracting}>
           {extracting ? "Filling…" : "Fill from link"}

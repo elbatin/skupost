@@ -220,7 +220,7 @@ export function HomeDemo({
                 variant="url"
                 value={link}
                 onChange={(event) => setLink(event.target.value)}
-                placeholder="https://"
+                placeholder="https://www.amazon.com/dp/…"
                 required
               />
             </div>

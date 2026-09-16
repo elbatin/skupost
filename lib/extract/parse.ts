@@ -6,6 +6,7 @@ import {
   parseEtsyFromHtml,
   parseItempropFromHtml,
   parseShopifyFromHtml,
+  parseTargetFromHtml,
   parseWalmartFromHtml,
 } from "./sites";
 import type { ProductDraft } from "./types";
@@ -48,6 +49,21 @@ export function currencyFromHost(hostname: string): string | undefined {
   return undefined;
 }
 
+function isMarketplaceBrand(brand: string): boolean {
+  const compact = brand.toLowerCase().replace(/[^a-z]/g, "");
+  return (
+    compact === "amazon" ||
+    compact.startsWith("amazoncom") ||
+    compact === "etsy" ||
+    compact === "ebay" ||
+    compact === "walmart" ||
+    compact === "target" ||
+    compact === "shopify" ||
+    compact === "trendyol" ||
+    compact === "hepsiburada"
+  );
+}
+
 function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<ProductDraft> {
   if (merged.title) merged.title = cleanProductTitle(merged.title);
   if (merged.description) {
@@ -55,6 +71,9 @@ function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<ProductDra
   }
   if (merged.price && !merged.currency) {
     merged.currency = currencyFromHost(pageUrl.hostname);
+  }
+  if (merged.brand && isMarketplaceBrand(merged.brand)) {
+    merged.brand = undefined;
   }
   return merged;
 }
@@ -65,6 +84,7 @@ export function parseProductHtml(html: string, pageUrl: URL): Partial<ProductDra
   fillEmpty(merged, parseEtsyFromHtml(html, pageUrl));
   fillEmpty(merged, parseEbayFromHtml(html, pageUrl));
   fillEmpty(merged, parseWalmartFromHtml(html, pageUrl));
+  fillEmpty(merged, parseTargetFromHtml(html, pageUrl));
   fillEmpty(merged, parseShopifyFromHtml(html));
   fillEmpty(merged, parseJsonLdFromHtml(html));
   fillEmpty(merged, parseItempropFromHtml(html));
