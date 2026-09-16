@@ -106,6 +106,9 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
         redirect: "manual",
         headers: {
           "user-agent": USER_AGENT,
+          ...(/(^|\.)amazon\./i.test(current.hostname)
+            ? { referer: `${current.origin}/` }
+            : {}),
           accept:
             "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
           "accept-language": current.hostname.endsWith(".tr")

@@ -242,7 +242,15 @@ export function GenerateForm({
         {detailsOpen ? "Hide details" : "Enter details by hand"}
       </button>
       {draft.title.trim() ? (
-        <div className="flex flex-col gap-space-2">
+        <div className="flex min-w-0 flex-col gap-space-2">
+          {draft.image_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={draft.image_url}
+              alt=""
+              className="max-h-40 w-full max-w-xs rounded-md border border-border-subtle object-contain bg-paper"
+            />
+          ) : null}
           <p className="font-heading text-h3 font-semibold break-words">{draft.title.trim()}</p>
           {draft.price ? (
             <p className="text-small">
