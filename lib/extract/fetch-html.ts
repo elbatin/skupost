@@ -114,7 +114,7 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
           "accept-language": current.hostname.endsWith(".tr")
             ? "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7"
             : "en-US,en;q=0.9",
-          "accept-encoding": "gzip, deflate, br",
+          "accept-encoding": "gzip, deflate",
           "cache-control": "no-cache",
           "upgrade-insecure-requests": "1",
           "sec-fetch-dest": "document",
@@ -140,7 +140,9 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
       if (hop === MAX_REDIRECTS) throw new ExtractError("too_many_redirects");
       const location = response.headers.get("location");
       if (!location) throw new ExtractError("fetch_failed");
-      current = parsePublicHttpUrl(new URL(location, current).toString());
+      current = canonicalizeProductUrl(
+        parsePublicHttpUrl(new URL(location, current).toString()),
+      );
       await assertPublicHostname(current.hostname);
       continue;
     }
@@ -155,10 +157,12 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
       throw new ExtractError("unsupported_type");
     }
 
-    const body = await readLimitedBody(response);
     if (type === "text/html" || type === "application/xhtml+xml") {
-      return { html: new TextDecoder("utf-8").decode(body), finalUrl: current };
+      const html = await response.text();
+      if (html.length > MAX_BYTES) throw new ExtractError("too_large");
+      return { html, finalUrl: current };
     }
+    const body = await readLimitedBody(response);
     if (maySniffHtml(type) && looksLikeHtml(body)) {
       return { html: new TextDecoder("utf-8").decode(body), finalUrl: current };
     }

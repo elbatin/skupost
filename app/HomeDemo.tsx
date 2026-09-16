@@ -41,6 +41,7 @@ export function HomeDemo({
   const [upgrade, setUpgrade] = useState<LimitUpgrade | null>(null);
   const [posts, setPosts] = useState<GenerationOutput | null>(null);
   const [generationId, setGenerationId] = useState<string | null>(null);
+  const [product, setProduct] = useState<ProductDraft | null>(null);
 
   useEffect(() => {
     setSignedIn(signedInProp);
@@ -73,6 +74,7 @@ export function HomeDemo({
     setUpgrade(null);
     setPosts(null);
     setGenerationId(null);
+    setProduct(null);
     try {
       const extractResponse = await fetch("/api/extract", {
         method: "POST",
@@ -108,6 +110,7 @@ export function HomeDemo({
         return;
       }
 
+      setProduct(extractPayload.product);
       setPhase("writing");
       const generateResponse = await fetch("/api/generate", {
         method: "POST",
@@ -225,6 +228,12 @@ export function HomeDemo({
             {phase === "reading" || phase === "writing" ? (
               <p className="text-small">
                 {phase === "reading" ? "Reading product page…" : "Writing posts…"}
+              </p>
+            ) : null}
+            {product ? (
+              <p className="w-full text-left text-small">
+                Read: {product.title}
+                {product.price ? ` · ${product.price}${product.currency ? ` ${product.currency}` : ""}` : ""}
               </p>
             ) : null}
           </form>
