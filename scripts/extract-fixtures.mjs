@@ -370,6 +370,18 @@ const target = parseTargetFromHtml(
 assert.equal(target.title, "Bath Towel");
 assert.equal(target.price, "18");
 assert.equal(target.currency, "USD");
+
+const targetBrand = parseTargetFromHtml(
+  `<h1 data-test="product-title">Polo</h1>
+<div data-test="product-price">$10.95</div>
+<a>Shop all The Children's Place</a>
+<meta property="og:image" content="https://target.scene7.com/polo.jpg">
+<meta property="og:description" content="Short sleeve pique polo for toddlers.">`,
+  new URL("https://www.target.com/p/polo/-/A-1"),
+);
+assert.equal(targetBrand.brand, "The Children's Place");
+assert.equal(targetBrand.price, "10.95");
+assert.match(targetBrand.description ?? "", /pique polo/);
 assert.equal(isJunkProductTitle("Amazon.com.tr : plastik elbise askisi"), true);
 assert.equal(isJunkProductTitle("Orret Home 20 Adet Askı"), false);
 

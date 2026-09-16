@@ -416,19 +416,26 @@ export function parseTargetFromHtml(html: string, pageUrl: URL): Partial<Product
   const price = html.match(/data-test=["']product-price["'][^>]*>\s*([^<]+)/i)?.[1];
   const money = parseMoney(decodeEntities(price ?? ""));
   const image = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1];
-  const brand = html.match(/data-test=["']shop-all-brand["'][^>]*>\s*([^<]+)/i)?.[1];
-  const description = html
-    .match(/data-test=["']item-details-description["'][^>]*>([\s\S]{20,2500})<\//i)?.[1]
+  const brandRaw =
+    html.match(/data-test=["']shop-all-brand["'][^>]*>\s*([^<]+)/i)?.[1] ??
+    html.match(/Shop all\s+([^<]{2,80})/i)?.[1];
+  const description = (
+    html.match(/data-test=["']item-details-description["'][^>]*>([\s\S]{20,2500})<\//i)?.[1] ??
+    html.match(/property=["']og:description["'][^>]*content=["']([^"']+)/i)?.[1]
+  )
     ?.replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+  const brand = brandRaw
+    ? decodeEntities(brandRaw.replace(/^shop all\s+/i, "").replace(/\s+/g, " ").trim())
+    : undefined;
   return {
     title: title ? decodeEntities(title.replace(/\s+/g, " ").trim()) : undefined,
     description: description ? decodeEntities(description) : undefined,
     price: money.price,
     currency: money.currency ?? "USD",
     image_url: unescapeImageUrl(image),
-    brand: brand ? decodeEntities(brand.replace(/\s+/g, " ").trim()) : undefined,
+    brand: brand || undefined,
   };
 }
 
