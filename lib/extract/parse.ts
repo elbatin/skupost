@@ -25,8 +25,16 @@ function decodeTitleEntities(value: string): string {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&rsquo;/g, "’")
+    .replace(/&reg;/gi, "®")
+    .replace(/&#174;/g, "®")
+    .replace(/&trade;/gi, "™")
+    .replace(/&#8482;/g, "™")
     .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">");
+    .replace(/&gt;/g, ">")
+    .replace(/&#(\d+);/g, (_, n: string) => {
+      const code = Number.parseInt(n, 10);
+      return Number.isFinite(code) ? String.fromCharCode(code) : _;
+    });
 }
 
 export function cleanProductTitle(raw: string): string {
