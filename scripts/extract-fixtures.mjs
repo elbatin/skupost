@@ -18,7 +18,10 @@ import { amazonContinueUrl, isAmazonContinueWall } from "../lib/extract/amazon-w
 
 function cleanProductTitle(raw) {
   let title = raw.replace(/\s+/g, " ").trim();
-  title = title.replace(/\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify)[^]*$/i, "");
+  title = title.replace(
+    /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol|uniqlo)[^]*$/i,
+    "",
+  );
   const colon = title.lastIndexOf(" : ");
   if (colon > 12 && /amazon/i.test(title.slice(colon))) title = title.slice(0, colon).trim();
   return title.trim() || raw.trim();
@@ -513,6 +516,14 @@ const wayfair = parseWayfairFromHtml(
 assert.equal(wayfair.brand, "Janosi Design");
 assert.equal(wayfair.price, "2633");
 assert.equal(wayfair.currency, "USD");
+
+const uniqloOg = parseOpenGraphFromHtml(
+  `<meta property="og:title" content="Unisex SUPIMA Cotton T-Shirt | UNIQLO US">
+<meta property="og:image" content="https://image.uniqlo.com/tee.jpg">`,
+  new URL("https://www.uniqlo.com/us/en/products/E455365-000/00"),
+);
+assert.equal(cleanProductTitle(uniqloOg.title ?? ""), "Unisex SUPIMA Cotton T-Shirt");
+assert.equal(uniqloOg.image_url, "https://image.uniqlo.com/tee.jpg");
 
 console.log("extract fixtures ok");
 

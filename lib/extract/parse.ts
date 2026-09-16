@@ -17,7 +17,7 @@ import type { ProductDraft } from "./types";
 export function cleanProductTitle(raw: string): string {
   let title = raw.replace(/\s+/g, " ").trim();
   title = title.replace(
-    /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol)[^]*$/i,
+    /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol|uniqlo)[^]*$/i,
     "",
   );
   title = title.replace(/\s+:\s+amazon\.com[^]*$/i, "");
@@ -79,7 +79,7 @@ export function isJunkProductTitle(title: string): boolean {
 }
 
 function isMarketplaceBlurb(text: string): boolean {
-  return /en iyi fiyatla|şimdi indirimli fiyatla sipariş|ayağınıza gelsin|buy it now on|shop now at|free shipping on most stuff|even the big stuff/i.test(
+  return /en iyi fiyatla|şimdi indirimli fiyatla sipariş|ayağınıza gelsin|buy it now on|shop now at|free shipping on most stuff|even the big stuff|shop .+ at uniqlo|read customer reviews, explore styling ideas/i.test(
     text,
   );
 }
@@ -145,6 +145,8 @@ function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<ProductDra
   if (merged.brand && isMarketplaceBrand(merged.brand)) {
     merged.brand = undefined;
   }
+  if (!merged.brand && /uniqlo\./i.test(pageUrl.hostname)) merged.brand = "Uniqlo";
+  if (!merged.brand && /apple\.com$/i.test(pageUrl.hostname)) merged.brand = "Apple";
   return merged;
 }
 

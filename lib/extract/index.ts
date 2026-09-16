@@ -67,6 +67,9 @@ export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
   if (/ikea\./i.test(finalUrl.hostname) && /\/cat\//i.test(finalUrl.pathname)) {
     throw new ExtractError("no_title");
   }
+  if (/apple\.com$/i.test(finalUrl.hostname) && /\/search\//i.test(finalUrl.pathname)) {
+    throw new ExtractError("no_title");
+  }
   const wall =
     html.length < 40_000 &&
     /javascript is disabled|enable javascript|please enable js|captcha|robot check|validatecaptcha|opfcaptcha|datadome|captcha-delivery|cf-error-details|attention required!|just a moment|sorry, you have been blocked|cloudflare ray id|correios\.donotsend/i.test(
