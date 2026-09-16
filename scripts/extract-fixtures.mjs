@@ -93,6 +93,13 @@ const amazonBtf = parseAmazon(
   new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
 );
 assert.match(amazonBtf.description ?? "", /Çelik kanca/);
+
+const amazonWarn = parseAmazon(
+  null,
+  `<span id="productTitle">Askı</span><div id="important-information"><p>Çocuklardan uzak tutun.</p></div>`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.match(amazonWarn.description ?? "", /Çocuklardan uzak/);
 assert.match(amazon.image_url ?? "", /media-amazon/);
 
 const amazonImgFallback = parseAmazon(

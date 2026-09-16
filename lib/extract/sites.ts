@@ -98,8 +98,17 @@ export function parseAmazon(
       .replace(/\s+/g, " ")
       .trim(),
   ).slice(0, 1200);
+  const warnHtml = html.match(/id="important-information"[\s\S]{0,15000}/i)?.[0] ?? "";
+  const warnText = decodeEntities(
+    warnHtml
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  ).slice(0, 400);
   const description =
-    [...new Set([...bullets, ...overviewRows.slice(0, 12), ...detailRows.slice(0, 8), ...factRows.slice(0, 10), ...twisterRows.slice(0, 6), longText].filter(Boolean))]
+    [...new Set([...bullets, ...overviewRows.slice(0, 12), ...detailRows.slice(0, 8), ...factRows.slice(0, 10), ...twisterRows.slice(0, 6), longText, warnText].filter(Boolean))]
       .join(" ")
       .trim() || undefined;
 
