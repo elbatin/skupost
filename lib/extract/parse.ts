@@ -40,7 +40,7 @@ function decodeTitleEntities(value: string): string {
 export function cleanProductTitle(raw: string): string {
   let title = decodeTitleEntities(raw).replace(/\s+/g, " ").trim();
   title = title.replace(
-    /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol|uniqlo|newegg|cerave|lubriderm|aquaphor|steelcase|phones)[^]*$/i,
+    /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol|uniqlo|newegg|cerave|lubriderm|aquaphor|steelcase|phones|dell usa)[^]*$/i,
     "",
   );
   title = title.replace(/\s+:\s+amazon\.com[^]*$/i, "");
@@ -120,6 +120,7 @@ export function isJunkProductTitle(title: string): boolean {
   if (/contemporary, mid century & modern sectional/i.test(t)) return true;
   if (/^home$/i.test(t)) return true;
   if (/fairphone shop/i.test(t)) return true;
+  if (/deloitte ai pc|saniyelik video/i.test(t)) return true;
   return false;
 }
 
@@ -161,6 +162,10 @@ function brandFromHostname(hostname: string): string | undefined {
   if (host.includes("oneplus")) return "OnePlus";
   if (host.includes("nothing.tech")) return "Nothing";
   if (host.includes("samsung.com")) return "Samsung";
+  if (host.includes("lenovo.com")) return "Lenovo";
+  if (host.includes("dell.com")) return "Dell";
+  if (host.includes("asus.com")) return "ASUS";
+  if (host.includes("razer.com")) return "Razer";
   return undefined;
 }
 
@@ -202,7 +207,8 @@ export function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<Pro
             ? compact.replace(/\./g, "").replace(",", ".")
             : compact;
       const amount = Number.parseFloat(normalized);
-      if (Number.isFinite(amount)) merged.price = String(amount);
+      if (Number.isFinite(amount) && amount > 0) merged.price = String(amount);
+      else merged.price = undefined;
     }
   }
   if (merged.price && !merged.currency) {
