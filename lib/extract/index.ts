@@ -80,7 +80,10 @@ export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
     const requested = new URL(rawUrl);
     if (
       /\/products\//i.test(requested.pathname) &&
-      (/^\/home\/?$/i.test(finalUrl.pathname) || finalUrl.pathname === "/")
+      (/^\/home\/?$/i.test(finalUrl.pathname) ||
+        finalUrl.pathname === "/" ||
+        /\/collections\//i.test(finalUrl.pathname) ||
+        /\/sale\/?$/i.test(finalUrl.pathname))
     ) {
       throw new ExtractError("no_title");
     }

@@ -89,6 +89,8 @@ export function isJunkProductTitle(title: string): boolean {
   if (!t) return true;
   if (/women.?s sweaters, cardigans and rollneck/i.test(t)) return true;
   if (/\b(watches|eyewear|accessories)\b/i.test(t) && /5-star reviews/i.test(t)) return true;
+  if (/high waist, capris & yoga/i.test(t)) return true;
+  if (/^men'?s sale$/i.test(t)) return true;
   return false;
 }
 
