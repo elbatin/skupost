@@ -94,6 +94,8 @@ export function isJunkProductTitle(title: string): boolean {
   if (/^men'?s sale$/i.test(t)) return true;
   if (/designer \[facets\]/i.test(t)) return true;
   if (/l\.l\.bean international/i.test(t)) return true;
+  if (/^all underwear$/i.test(t)) return true;
+  if (/bras, undies, leggings and more/i.test(t)) return true;
   return false;
 }
 
