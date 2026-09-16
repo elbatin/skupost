@@ -9,6 +9,7 @@ import {
   parseTargetFromHtml,
   parseTrendyolFromHtml,
   parseWalmartFromHtml,
+  parseWayfairFromHtml,
 } from "../lib/extract/sites.ts";
 import { parseJsonLdFromHtml } from "../lib/extract/json-ld.ts";
 import { parseOpenGraphFromHtml } from "../lib/extract/open-graph.ts";
@@ -500,6 +501,18 @@ const walmartRich = parseWalmartFromHtml(
 assert.equal(walmartRich.brand, "Bounty");
 assert.equal(walmartRich.description, "12 double rolls.");
 assert.equal(walmartRich.image_url, "https://i5.walmartimages.com/towels.jpg");
+
+const wayfair = parseWayfairFromHtml(
+  `<title>Janosi Design Concord Solid Wood Coffee Table | Wayfair</title>
+<meta property="og:title" content="Janosi Design Concord Solid Wood Coffee Table | Wayfair">
+<meta property="og:image" content="https://assets.wfcdn.com/table.jpg">
+<div data-rtl-id="listingManufacturerName">Janosi Design</div>
+{"manufacturerName":"Janosi Design","salePrice":2633}`,
+  new URL("https://www.wayfair.com/furniture/pdp/table.html"),
+);
+assert.equal(wayfair.brand, "Janosi Design");
+assert.equal(wayfair.price, "2633");
+assert.equal(wayfair.currency, "USD");
 
 console.log("extract fixtures ok");
 

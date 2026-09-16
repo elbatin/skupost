@@ -536,6 +536,30 @@ export function parseHepsiburadaFromHtml(html: string, pageUrl: URL): Partial<Pr
   };
 }
 
+export function parseWayfairFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
+  if (!/(^|\.)wayfair\.com$/i.test(pageUrl.hostname)) return {};
+  const brand =
+    html.match(/data-rtl-id="listingManufacturerName"[^>]*>\s*([^<]{2,80})/i)?.[1] ??
+    html.match(/"manufacturerName"\s*:\s*"([^"\\]{2,80})"/)?.[1] ??
+    html.match(/manufacturerName&quot;:&quot;([^&]{2,80})&quot;/)?.[1];
+  const title =
+    html.match(/property=["']og:title["'][^>]*content=["']([^"']+)/i)?.[1] ??
+    html.match(/<title[^>]*>([^<]+)/i)?.[1];
+  const image = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1];
+  const price =
+    html.match(/"salePrice"\s*:\s*([0-9]+(?:\.[0-9]+)?)/)?.[1] ??
+    html.match(/"customerPrice"\s*:\s*([0-9]+(?:\.[0-9]+)?)/)?.[1] ??
+    html.match(/data-codeception-id="ProductPrice"[^>]*>\s*([^<]+)/i)?.[1];
+  const money = price ? parseMoney(decodeEntities(price)) : {};
+  return {
+    title: title ? decodeEntities(title.replace(/\s+/g, " ").trim()) : undefined,
+    brand: brand ? unescapeJsonString(brand) : undefined,
+    image_url: unescapeImageUrl(image),
+    price: money.price,
+    currency: money.currency ?? (money.price ? "USD" : undefined),
+  };
+}
+
 export function parseTrendyolFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
   if (!/(^|\.)trendyol\.com$/i.test(pageUrl.hostname)) return {};
   const bootIdx = html.search(/__PRODUCT_DETAIL_APP_INITIAL_STATE__/);

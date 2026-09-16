@@ -10,12 +10,16 @@ import {
   parseTargetFromHtml,
   parseTrendyolFromHtml,
   parseWalmartFromHtml,
+  parseWayfairFromHtml,
 } from "./sites";
 import type { ProductDraft } from "./types";
 
 export function cleanProductTitle(raw: string): string {
   let title = raw.replace(/\s+/g, " ").trim();
-  title = title.replace(/\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify)[^]*$/i, "");
+  title = title.replace(
+    /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol)[^]*$/i,
+    "",
+  );
   title = title.replace(/\s+:\s+amazon\.com[^]*$/i, "");
   const colon = title.lastIndexOf(" : ");
   if (colon > 12 && /amazon/i.test(title.slice(colon))) {
@@ -34,7 +38,9 @@ function fillEmpty(target: Partial<ProductDraft>, source: Partial<ProductDraft>)
     "brand",
   ] as const;
   for (const key of keys) {
-    if (!target[key] && source[key]) target[key] = source[key];
+    if (target[key] || !source[key]) continue;
+    if (key === "title" && isJunkProductTitle(cleanProductTitle(source.title ?? ""))) continue;
+    target[key] = source[key];
   }
 }
 
@@ -65,11 +71,15 @@ export function isJunkProductTitle(title: string): boolean {
   if (/^attention required/i.test(t)) return true;
   if (/cloudflare/i.test(t) && t.length < 80) return true;
   if (/tüm değerlendirmeler|all reviews|customer reviews/i.test(t) && t.length < 40) return true;
+  if (/change your region|select your country|choose a country|select your region/i.test(t)) {
+    return true;
+  }
+  if (/^department navigation$/i.test(t)) return true;
   return false;
 }
 
 function isMarketplaceBlurb(text: string): boolean {
-  return /en iyi fiyatla|şimdi indirimli fiyatla sipariş|ayağınıza gelsin|buy it now on|shop now at/i.test(
+  return /en iyi fiyatla|şimdi indirimli fiyatla sipariş|ayağınıza gelsin|buy it now on|shop now at|free shipping on most stuff|even the big stuff/i.test(
     text,
   );
 }
@@ -147,6 +157,7 @@ export function parseProductHtml(html: string, pageUrl: URL): Partial<ProductDra
   fillEmpty(merged, parseTargetFromHtml(html, pageUrl));
   fillEmpty(merged, parseHepsiburadaFromHtml(html, pageUrl));
   fillEmpty(merged, parseTrendyolFromHtml(html, pageUrl));
+  fillEmpty(merged, parseWayfairFromHtml(html, pageUrl));
   fillEmpty(merged, parseShopifyFromHtml(html));
   fillEmpty(merged, parseJsonLdFromHtml(html));
   fillEmpty(merged, parseItempropFromHtml(html));
