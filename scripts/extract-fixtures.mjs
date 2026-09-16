@@ -159,6 +159,14 @@ const extra = parseJsonLdFromHtml(
 );
 assert.equal(amazonThin.title, "Askı");
 
+const amazonPoBrand = parseAmazon(
+  null,
+  `<span id="productTitle">Askı</span>
+<tr id="po-brand"><td></td><td class="a-span9"><span>Acme Co</span></td></tr>`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.equal(amazonPoBrand.brand, "Acme Co");
+
 const amazonTitleAlt = parseAmazon(
   null,
   `<span id="title">  Garden Hose 50 ft  </span>`,

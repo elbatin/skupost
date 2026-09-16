@@ -61,7 +61,7 @@ export function parseAmazon(
     .map((m) => decodeEntities(m[1].replace(/\s+/g, " ").trim()))
     .filter(
       (line) =>
-        !/javascript|see more|see less|daha fazla|aşağıdaki|make sure this fits|ürünün bu|expander|by placing your order|sipariş vererek|click to|tıklayın/i.test(
+        !/javascript|see more|see less|read more|daha fazla|devamını oku|aşağıdaki|make sure this fits|ürünün bu|expander|by placing your order|sipariş vererek|click to|tıklayın/i.test(
           line,
         ),
     );
@@ -133,6 +133,12 @@ export function parseAmazon(
     .replace(/^(visit the|brand:|marka:|marque\s*:|marca:)\s*/i, "")
     .replace(/\s+store$/i, "")
     .trim();
+  if (!brand) {
+    const poBrand = html.match(
+      /id="po-brand"[\s\S]{0,400}class="a-span9[\s\S]{0,200}<span[^>]*>\s*([^<]+)/i,
+    )?.[1];
+    if (poBrand) brand = decodeEntities(poBrand.replace(/\s+/g, " ").trim());
+  }
 
   const offscreen = html.match(/class="a-offscreen">\s*([^<]+)/i)?.[1] ?? "";
   let money = parseMoney(decodeEntities(offscreen));
