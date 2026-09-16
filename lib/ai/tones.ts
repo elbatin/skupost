@@ -2,9 +2,9 @@ import type { BrandTone } from "@/lib/ai/types";
 
 export const TONE_BLOCKS: Record<BrandTone, string> = {
   direct:
-    "VOICE = DIRECT. Short, plain lines. State the benefit, then the ask. Max 2 sentences per card (hook, script, cta each). No adjectives. No metaphors. No humor. Numbers and nouns only.",
+    "VOICE = DIRECT. Telegram-short. Benefit, then ask. Max 2 sentences in hook, script, and cta. Zero adjectives, zero jokes, zero atmosphere. Nouns, numbers, and the product name only.",
   playful:
-    "VOICE = PLAYFUL. Light wit, no emoji. Make the product human — it can have a personality, a wry aside, a small joke. Humor is a seasoning, not the meal; the product stays center. Never stiff, never luxury-catalog.",
+    "VOICE = PLAYFUL. One wry human aside is required (a small joke or a knowing line). No emoji. The product stays the subject — never a luxury catalog, never a slogan mill.",
   premium:
-    "VOICE = PREMIUM. Calm, specific, slightly longer lines. Name the actual materials, finish, and use that appear in the product text — never invent canvas, leather, or construction. The reader already wants it — satisfy, don't sell. Forbidden: bargain math, punchline hooks, comparing to cheaper alternatives, 'once' as a deal, tote-bag or luxury-catalog filler that is not in the input.",
+    "VOICE = PREMIUM. Unhurried, specific, slightly longer. Linger on what the listing actually names (fit, count, size, color, use). Forbidden: punchlines, bargain math, 'most X fail', inventing materials, sounding like Direct or Playful.",
 };

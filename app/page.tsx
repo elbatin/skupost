@@ -46,7 +46,7 @@ const HOW_IT_WORKS = [
   },
   {
     title: "3. Copy or share",
-    body: "Copy a card, or open the public page and send the link. Sign in to keep the run.",
+    body: "Copy for Reels, Stories, Instagram, TikTok, or ads. Day 1 through Day 7 is on the result page.",
   },
 ] as const;
 
@@ -126,7 +126,7 @@ export default async function HomePage() {
           className="mx-auto flex w-full max-w-3xl flex-col items-center px-space-6 py-space-8 text-center"
         >
           <p className="max-w-measure text-small text-paper/80">
-            Text only. No images or video. Refund in the first 7 days — email hello@skupost.com.
+            Text only — you still shoot the product. Refund in the first 7 days — email hello@skupost.com.
           </p>
           <p className="mt-space-6 font-mono text-mono-label uppercase tracking-[0.12em] text-paper/70">FAQ</p>
           <h2 id="faq-heading" className="mt-space-3 font-heading text-h1 font-bold">

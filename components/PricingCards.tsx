@@ -47,7 +47,7 @@ export function PricingCards({
         <Card className="flex flex-col text-left">
           <h2 className="font-heading text-h2 font-semibold">Starter</h2>
           <p className="mt-space-2 text-small">
-            For sellers who need a week of posts from a product link.
+            Thirty product pages a month. A week of copy from each link.
           </p>
           <p className="mt-space-4 font-heading text-h1 font-bold">
             $29
@@ -72,7 +72,7 @@ export function PricingCards({
             </li>
             <li className="flex items-start gap-space-3">
               <CheckMark />
-              No images or video
+              Copy and share from the result page
             </li>
           </ul>
           <div className="mt-space-5 border-t border-border-subtle pt-space-4">
@@ -86,7 +86,7 @@ export function PricingCards({
         <Card className="flex flex-col border-signal bg-[color-mix(in_srgb,var(--signal)_8%,var(--paper))] text-left">
           <h2 className="font-heading text-h2 font-semibold">Pro</h2>
           <p className="mt-space-2 text-small">
-            For shops that generate more often in the same period.
+            Catalogs that outgrow 30 pages a month. Five times the Starter runs.
           </p>
           <p className="mt-space-4 font-heading text-h1 font-bold">
             $79
@@ -107,7 +107,7 @@ export function PricingCards({
             </li>
             <li className="flex items-start gap-space-3">
               <CheckMark />
-              Priority for high-volume sellers
+              Built for shops running many product pages
             </li>
             <li className="flex items-start gap-space-3">
               <CheckMark />

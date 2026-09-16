@@ -202,8 +202,9 @@ export function HomeDemo({
             .
           </h1>
           <p className="max-w-measure text-body">
-            Skupost reads a public product page and writes Reels, carousel slides,
-            Stories, captions, and ads. No images or video — text only.
+            For shops that already have a product page. Paste the link — get a week of
+            Reels scripts, Stories, captions, and ads you can copy today. You still
+            shoot the photos.
           </p>
           <form
             onSubmit={onGenerate}

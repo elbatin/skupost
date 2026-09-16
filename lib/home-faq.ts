@@ -6,7 +6,8 @@ export const HOME_FAQ = [
   },
   {
     question: "Does it create images or video?",
-    answer: "No. Skupost writes text only. It does not generate images or video.",
+    answer:
+      "No. Skupost writes the words — Reels scripts, captions, Stories, ads. You still shoot the product.",
   },
   {
     question: "How much does it cost?",

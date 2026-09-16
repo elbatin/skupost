@@ -39,7 +39,7 @@ function slots(): Slot[] {
     apiKey: aiEnv.proxyApiKey,
     auth: "x-api-key",
   };
-  list.push(sonnet, grok);
+  list.push(grok, sonnet);
   return list;
 }
 
@@ -110,15 +110,17 @@ async function callSlot(
   if (slot.auth === "x-api-key") headers["x-api-key"] = slot.apiKey;
   else headers.authorization = `Bearer ${slot.apiKey}`;
 
-  const body = {
+  const body: Record<string, unknown> = {
     model: slot.model,
     messages: [
       { role: "system", content: input.system },
       { role: "user", content: input.user },
     ],
     max_tokens: input.maxOutputTokens,
-    response_format: { type: "json_object" },
   };
+  if (slot.id === "grok-4.6") {
+    body.response_format = { type: "json_object" };
+  }
 
   try {
     const response = await fetch(slot.url, {

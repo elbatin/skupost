@@ -182,7 +182,11 @@ export function GenerateForm({
         return;
       }
       if (!response.ok || !payload.posts) {
-        setError(payload.error?.message ?? GENERATE_MESSAGES.provider_error);
+        const code = payload.error?.code;
+        setError(
+          payload.error?.message ??
+            (code === "timeout" ? GENERATE_MESSAGES.timeout : GENERATE_MESSAGES.provider_error),
+        );
         setPhase("idle");
         return;
       }
@@ -202,6 +206,8 @@ export function GenerateForm({
   const filledHint = draft.title.trim()
     ? `Ready: ${draft.title.trim()}`
     : "Fill from a link, or enter the product name by hand.";
+  const thinInput =
+    Boolean(draft.title.trim()) && (draft.description?.trim().length ?? 0) < 40;
 
   return (
     <div className="flex min-w-0 flex-col gap-space-6">
@@ -236,6 +242,11 @@ export function GenerateForm({
         {detailsOpen ? "Hide details" : "Enter details by hand"}
       </button>
       <p className="text-small">{filledHint}</p>
+      {thinInput ? (
+        <p className="text-small">
+          This listing is thin. Add a short description by hand, then Generate — the posts stay closer to the product.
+        </p>
+      ) : null}
 
       {detailsOpen ? (
         <Card>

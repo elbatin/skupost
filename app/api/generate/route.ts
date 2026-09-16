@@ -17,7 +17,7 @@ import { LIMIT_UPGRADE } from "@/lib/billing/limits";
 import type { ProductDraft } from "@/lib/extract/types";
 import { captureRouteError } from "@/lib/sentry";
 
-export const maxDuration = 120;
+export const maxDuration = 180;
 
 const TONES: BrandTone[] = ["direct", "playful", "premium"];
 

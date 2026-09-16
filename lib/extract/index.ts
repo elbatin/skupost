@@ -1,5 +1,5 @@
 import { fetchHtml } from "@/lib/extract/fetch-html";
-import { parseProductHtml } from "@/lib/extract/parse";
+import { cleanProductTitle, parseProductHtml } from "@/lib/extract/parse";
 import { ExtractError, type ProductDraft } from "@/lib/extract/types";
 
 export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
@@ -9,7 +9,7 @@ export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
     throw new ExtractError("blocked_by_site");
   }
   const parsed = parseProductHtml(html, finalUrl);
-  const title = parsed.title?.trim();
+  const title = parsed.title?.trim() ? cleanProductTitle(parsed.title) : "";
   if (!title) throw new ExtractError("no_title");
   return {
     title,

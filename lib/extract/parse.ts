@@ -113,6 +113,17 @@ function parseHtmlFallback(document: Document): Partial<ProductDraft> {
   };
 }
 
+export function cleanProductTitle(raw: string): string {
+  let title = raw.replace(/\s+/g, " ").trim();
+  title = title.replace(/\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify)[^]*$/i, "");
+  title = title.replace(/\s+:\s+amazon\.com[^]*$/i, "");
+  const colon = title.lastIndexOf(" : ");
+  if (colon > 12 && /amazon/i.test(title.slice(colon))) {
+    title = title.slice(0, colon).trim();
+  }
+  return title.trim() || raw.trim();
+}
+
 function fillEmpty(target: Partial<ProductDraft>, source: Partial<ProductDraft>): void {
   const keys = [
     "title",
