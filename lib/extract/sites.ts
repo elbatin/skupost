@@ -2,7 +2,9 @@ import type { ProductDraft } from "./types";
 
 function unescapeImageUrl(url: string | undefined): string | undefined {
   if (!url) return undefined;
-  return url.replace(/&amp;/g, "&").replace(/\\u002F/g, "/");
+  let next = url.replace(/&amp;/g, "&").replace(/\\u002F/g, "/");
+  if (next.startsWith("//")) next = `https:${next}`;
+  return next;
 }
 
 function decodeEntities(value: string): string {
@@ -177,8 +179,8 @@ export function parseAmazon(
     else if (/amazon\.com(\.|$)/i.test(pageUrl.hostname)) money.currency = "USD";
   }
 
-  const hiRes = html.match(/"hiRes"\s*:\s*"(https:[^"]+)"/);
-  let image_url = hiRes ? hiRes[1].replace(/\\u002F/g, "/") : undefined;
+  const hiRes = html.match(/"hiRes"\s*:\s*"(https?:[^"]+|\/\/[^"]+)"/);
+  let image_url = hiRes ? hiRes[1] : undefined;
   if (!image_url) {
     const oldHi = html.match(/data-old-hires="(https?:[^"]+)"/i);
     image_url = oldHi?.[1]?.replace(/&amp;/g, "&");
