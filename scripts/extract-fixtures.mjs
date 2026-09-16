@@ -33,6 +33,7 @@ function isJunkProductTitle(title) {
   if (t.length < 4) return true;
   if (/^amazon(\.[a-z.]+)?\s*[:|]/i.test(t)) return true;
   if (/hang tight|routing to checkout/i.test(t)) return true;
+  if (/women.?s sweaters, cardigans and rollneck/i.test(t)) return true;
   return false;
 }
 
@@ -391,6 +392,7 @@ assert.match(targetBrand.description ?? "", /pique polo/);
 assert.equal(isJunkProductTitle("Amazon.com.tr : plastik elbise askisi"), true);
 assert.equal(isJunkProductTitle("Orret Home 20 Adet Askı"), false);
 assert.equal(isJunkProductTitle("Hang Tight! Routing to checkout..."), true);
+assert.equal(isJunkProductTitle("Women's Sweaters, Cardigans And Rollneck Styles | J.Crew"), true);
 
 assert.equal(
   amazonProductUrl("https://www.amazon.com.tr/gp/aw/d/B0D3HLNGT8")?.href,

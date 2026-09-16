@@ -15,8 +15,19 @@ import {
 } from "./sites";
 import type { ProductDraft } from "./types";
 
+function decodeTitleEntities(value: string): string {
+  return value
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&rsquo;/g, "’")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">");
+}
+
 export function cleanProductTitle(raw: string): string {
-  let title = raw.replace(/\s+/g, " ").trim();
+  let title = decodeTitleEntities(raw).replace(/\s+/g, " ").trim();
   title = title.replace(
     /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol|uniqlo|newegg)[^]*$/i,
     "",
@@ -74,6 +85,8 @@ export function isJunkProductTitle(title: string): boolean {
   if (/^department navigation$/i.test(t)) return true;
   if (/hang tight|routing to checkout|just a moment/i.test(t)) return true;
   if (/^gap$/i.test(t)) return true;
+  if (!t) return true;
+  if (/women.?s sweaters, cardigans and rollneck/i.test(t)) return true;
   return false;
 }
 
