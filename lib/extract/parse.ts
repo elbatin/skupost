@@ -40,7 +40,7 @@ function decodeTitleEntities(value: string): string {
 export function cleanProductTitle(raw: string): string {
   let title = decodeTitleEntities(raw).replace(/\s+/g, " ").trim();
   title = title.replace(
-    /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol|uniqlo|newegg|cerave|lubriderm|aquaphor)[^]*$/i,
+    /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol|uniqlo|newegg|cerave|lubriderm|aquaphor|steelcase)[^]*$/i,
     "",
   );
   title = title.replace(/\s+:\s+amazon\.com[^]*$/i, "");
@@ -154,6 +154,9 @@ function brandFromHostname(hostname: string): string | undefined {
   if (host.includes("fujifilm")) return "Fujifilm";
   if (host.includes("sony.com")) return "Sony";
   if (host.includes("dji.com")) return "DJI";
+  if (host.includes("hermanmiller")) return "Herman Miller";
+  if (host.includes("steelcase")) return "Steelcase";
+  if (host.includes("autonomous")) return "Autonomous";
   return undefined;
 }
 
