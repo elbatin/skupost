@@ -64,7 +64,14 @@ export function isJunkProductTitle(title: string): boolean {
   if (/^(etsy|ebay|walmart|target|trendyol|hepsiburada)\s*[:|]/i.test(t)) return true;
   if (/^attention required/i.test(t)) return true;
   if (/cloudflare/i.test(t) && t.length < 80) return true;
+  if (/tüm değerlendirmeler|all reviews|customer reviews/i.test(t) && t.length < 40) return true;
   return false;
+}
+
+function isMarketplaceBlurb(text: string): boolean {
+  return /en iyi fiyatla|şimdi indirimli fiyatla sipariş|ayağınıza gelsin|buy it now on|shop now at/i.test(
+    text,
+  );
 }
 
 function isMarketplaceBrand(brand: string): boolean {
@@ -93,6 +100,7 @@ function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<ProductDra
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 4000);
+    if (isMarketplaceBlurb(merged.description)) merged.description = undefined;
   }
   if (merged.price) {
     const compact = merged.price.replace(/[^\d,.]/g, "");

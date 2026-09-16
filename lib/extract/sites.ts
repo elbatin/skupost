@@ -499,18 +499,23 @@ export function parseHepsiburadaFromHtml(html: string, pageUrl: URL): Partial<Pr
   if (!/(^|\.)hepsiburada\.com$/i.test(pageUrl.hostname)) return {};
   const title =
     html.match(/"productName"\s*:\s*"((?:\\.|[^"\\])+)"/)?.[1] ??
-    html.match(/id="product-name"[^>]*>\s*([^<]+)/i)?.[1];
+    html.match(/id="product-name"[^>]*>\s*([^<]+)/i)?.[1] ??
+    html.match(/property="og:title"[^>]*content="([^"]+)"/i)?.[1];
   const price =
     html.match(/"currentPrice"\s*:\s*\{\s*"value"\s*:\s*([0-9.]+)/)?.[1] ??
-    html.match(/itemprop="price"[^>]*content="([^"]+)"/i)?.[1];
+    html.match(/itemprop="price"[^>]*content="([^"]+)"/i)?.[1] ??
+    html.match(/"order_subtotal"\s*:\s*\[\s*"([0-9.]+)"/)?.[1];
   const brand =
     html.match(/"brandName"\s*:\s*"((?:\\.|[^"\\])+)"/)?.[1] ??
-    html.match(/itemprop="brand"[^>]*>\s*([^<]+)/i)?.[1];
+    html.match(/itemprop="brand"[^>]*>\s*([^<]+)/i)?.[1] ??
+    html.match(/"order_store"\s*:\s*"((?:\\.|[^"\\])+)"/)?.[1];
   const image =
     html.match(/property="og:image"[^>]*content="([^"]+)"/i)?.[1] ??
     html.match(/"mediaList"[\s\S]{0,400}"url"\s*:\s*"(https:[^"]+)"/)?.[1];
-  const description = html
-    .match(/id="productDescriptionContent"[^>]*>([\s\S]{12,3000})<\//i)?.[1]
+  const description = (
+    html.match(/id="productDescriptionContent"[^>]*>([\s\S]{12,4000})/i)?.[1] ??
+    html.match(/class="[^"]*productDescriptionContent[^"]*"[^>]*>([\s\S]{12,4000})/i)?.[1]
+  )
     ?.replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();

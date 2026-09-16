@@ -460,6 +460,16 @@ assert.equal(hepsi.price, "149.9");
 assert.equal(hepsi.currency, "TRY");
 assert.match(hepsi.description ?? "", /500 gsm/);
 
+const hepsiClass = parseHepsiburadaFromHtml(
+  `<meta property="og:title" content="Slim Askı">
+<script>"order_store":"Macromax","order_subtotal":["119.90"]</script>
+<div class="sf-ProductDescription productDescriptionContent"><h3>Slim Askı</h3>Ultra ince profili, standart askılara göre daha az yer kaplar.</div>`,
+  new URL("https://www.hepsiburada.com/slim-p-HBCV00009J0N8D"),
+);
+assert.equal(hepsiClass.brand, "Macromax");
+assert.equal(hepsiClass.price, "119.90");
+assert.match(hepsiClass.description ?? "", /Ultra ince/);
+
 const trendyol = parseTrendyolFromHtml(
   `window.__PRODUCT_DETAIL_APP_INITIAL_STATE__ = {"product":{"name":"Slim Askı 20'li","brand":{"name":"Orret"},"salePrice":189,"images":["https://cdn.dsmcdn.com/aski.jpg"],"description":"Dolap ici slim plastik askı seti, 20 adet."}}`,
   new URL("https://www.trendyol.com/orret/slim-aski-p-123"),
