@@ -71,7 +71,7 @@ export async function generatePosts(
       STAGE_A_MAX,
       stageASchema,
     );
-    const inputText = [product.title, product.description, product.brand]
+    const inputText = [product.title, product.description, product.brand, product.price, product.currency]
       .filter(Boolean)
       .join(" ");
     const posts = await completeStage<GenerationOutput>(

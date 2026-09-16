@@ -4,9 +4,11 @@ import {
   parseAmazon,
   parseEbayFromHtml,
   parseEtsyFromHtml,
+  parseHepsiburadaFromHtml,
   parseItempropFromHtml,
   parseShopifyFromHtml,
   parseTargetFromHtml,
+  parseTrendyolFromHtml,
   parseWalmartFromHtml,
 } from "./sites";
 import type { ProductDraft } from "./types";
@@ -57,8 +59,11 @@ export function currencyFromHost(hostname: string): string | undefined {
 export function isJunkProductTitle(title: string): boolean {
   const t = title.replace(/\s+/g, " ").trim();
   if (t.length < 4) return true;
+  if (/^amazon(\.[a-z.]+)?\s*[:|]?$/i.test(t)) return true;
   if (/^amazon(\.[a-z.]+)?\s*[:|]/i.test(t)) return true;
   if (/^(etsy|ebay|walmart|target|trendyol|hepsiburada)\s*[:|]/i.test(t)) return true;
+  if (/^attention required/i.test(t)) return true;
+  if (/cloudflare/i.test(t) && t.length < 80) return true;
   return false;
 }
 
@@ -83,10 +88,41 @@ function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<ProductDra
     merged.title = undefined;
   }
   if (merged.description) {
-    merged.description = merged.description.replace(/\s+/g, " ").trim().slice(0, 4000);
+    merged.description = merged.description
+      .replace(/([A-Z]{4,})([A-Z][a-z])/g, "$1 $2")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 4000);
+  }
+  if (merged.price) {
+    const compact = merged.price.replace(/[^\d,.]/g, "");
+    if (compact) {
+      const normalized =
+        compact.includes(",") && !compact.includes(".")
+          ? compact.replace(",", ".")
+          : compact.includes(",") && compact.includes(".")
+            ? compact.replace(/\./g, "").replace(",", ".")
+            : compact;
+      const amount = Number.parseFloat(normalized);
+      if (Number.isFinite(amount)) merged.price = String(amount);
+    }
   }
   if (merged.price && !merged.currency) {
     merged.currency = currencyFromHost(pageUrl.hostname);
+  }
+  if (merged.image_url?.startsWith("http://")) {
+    merged.image_url = `https://${merged.image_url.slice("http://".length)}`;
+  }
+  if (
+    merged.image_url &&
+    (/\.gif(?:$|[?#])/i.test(merged.image_url) ||
+      /sprite|pixel|1x1|transparent|placeholder/i.test(merged.image_url))
+  ) {
+    merged.image_url = undefined;
+  }
+  if (merged.brand) {
+    const cut = merged.brand.split("|")[0]?.trim();
+    if (cut) merged.brand = cut;
   }
   if (merged.brand && isMarketplaceBrand(merged.brand)) {
     merged.brand = undefined;
@@ -101,6 +137,8 @@ export function parseProductHtml(html: string, pageUrl: URL): Partial<ProductDra
   fillEmpty(merged, parseEbayFromHtml(html, pageUrl));
   fillEmpty(merged, parseWalmartFromHtml(html, pageUrl));
   fillEmpty(merged, parseTargetFromHtml(html, pageUrl));
+  fillEmpty(merged, parseHepsiburadaFromHtml(html, pageUrl));
+  fillEmpty(merged, parseTrendyolFromHtml(html, pageUrl));
   fillEmpty(merged, parseShopifyFromHtml(html));
   fillEmpty(merged, parseJsonLdFromHtml(html));
   fillEmpty(merged, parseItempropFromHtml(html));

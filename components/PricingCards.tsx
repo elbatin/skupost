@@ -76,11 +76,7 @@ export function PricingCards({
             </li>
           </ul>
           <div className="mt-space-5 border-t border-border-subtle pt-space-4">
-            <p className="text-small font-semibold">Starter includes:</p>
-            <ul className="mt-space-3 flex flex-col gap-space-2 text-small">
-              <li>Reels, carousel, Stories, captions, and ads</li>
-              <li>Copy and share from the result page</li>
-            </ul>
+            <p className="text-small">Refund in the first 7 days.</p>
           </div>
         </Card>
         <Card className="flex flex-col border-signal bg-[color-mix(in_srgb,var(--signal)_8%,var(--paper))] text-left">

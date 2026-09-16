@@ -17,11 +17,16 @@ audience: one sentence on who this is for, without guessing age, gender, or life
 angles: exactly 3 distinct sales angles (not slogans).
 objections: exactly 3 real purchase objections a US shopper might have.`;
 
-export function stageAUser(product: ProductDraft): string {
+function productFacts(product: ProductDraft): string {
   return `Product name: ${field(product.title)}
-Description: ${field(product.description)}
+Brand: ${field(product.brand)}
 Price: ${field(product.price)} ${field(product.currency)}
-Brand: ${field(product.brand)}`;
+Listing facts (use only these; do not invent materials, sizes, or benefits):
+${field(product.description)}`;
+}
+
+export function stageAUser(product: ProductDraft): string {
+  return productFacts(product);
 }
 
 export function stageBSystem(tone: BrandTone): string {
@@ -50,10 +55,7 @@ export function stageBUser(
   stageA: StageAResult,
   extra?: string,
 ): string {
-  const base = `Product name: ${field(product.title)}
-Description: ${field(product.description)}
-Price: ${field(product.price)} ${field(product.currency)}
-Brand: ${field(product.brand)}
+  const base = `${productFacts(product)}
 
 Audience: ${stageA.audience}
 Sales angles:

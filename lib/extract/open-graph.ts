@@ -23,8 +23,34 @@ function meta(html: string, key: string): string | undefined {
   return value || undefined;
 }
 
+function parseTwitterMoney(html: string): { price?: string; currency?: string } {
+  const label = meta(html, "twitter:label1") ?? "";
+  const data = meta(html, "twitter:data1") ?? "";
+  if (!/price/i.test(label) || !data) return {};
+  const currency = /₺|tl\b|try\b/i.test(data)
+    ? "TRY"
+    : /\$|usd\b/i.test(data)
+      ? "USD"
+      : /€|eur\b/i.test(data)
+        ? "EUR"
+        : /£|gbp\b/i.test(data)
+          ? "GBP"
+          : undefined;
+  const digits = data.replace(/[^\d,.]/g, "");
+  if (!digits) return { currency };
+  const normalized =
+    digits.includes(",") && !digits.includes(".")
+      ? digits.replace(",", ".")
+      : digits.includes(",") && digits.includes(".")
+        ? digits.replace(/\./g, "").replace(",", ".")
+        : digits;
+  const amount = Number.parseFloat(normalized);
+  if (!Number.isFinite(amount)) return { currency };
+  return { price: String(amount), currency };
+}
+
 export function parseOpenGraphFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
-  const image = meta(html, "og:image");
+  const image = meta(html, "og:image:secure_url") ?? meta(html, "og:image");
   let image_url: string | undefined;
   if (image) {
     try {
@@ -33,12 +59,19 @@ export function parseOpenGraphFromHtml(html: string, pageUrl: URL): Partial<Prod
       image_url = image;
     }
   }
+  if (image_url?.startsWith("http://")) {
+    image_url = `https://${image_url.slice("http://".length)}`;
+  }
+  const twitter = parseTwitterMoney(html);
+  const twitterBrandLabel = meta(html, "twitter:label2") ?? "";
+  const twitterBrand = /brand/i.test(twitterBrandLabel) ? meta(html, "twitter:data2") : undefined;
   return {
     title: meta(html, "og:title"),
     description: meta(html, "og:description"),
-    price: meta(html, "product:price:amount") ?? meta(html, "og:price:amount"),
-    currency: meta(html, "product:price:currency") ?? meta(html, "og:price:currency"),
+    price: meta(html, "product:price:amount") ?? meta(html, "og:price:amount") ?? twitter.price,
+    currency:
+      meta(html, "product:price:currency") ?? meta(html, "og:price:currency") ?? twitter.currency,
     image_url,
-    brand: meta(html, "product:brand"),
+    brand: meta(html, "product:brand") ?? twitterBrand,
   };
 }

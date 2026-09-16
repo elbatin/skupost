@@ -14,7 +14,7 @@ export default async function PricingPage() {
             ? "You are on Starter. Upgrade to Pro for 150 generations each period."
             : plan === "pro"
               ? "You are on Pro, the highest plan."
-              : "Choose a plan when you are ready to generate more posts."}
+              : "Three free generations after you log in. Then Starter is $29 for 30 runs a month, Pro is $79 for 150."}
         </p>
       </div>
       <PricingCards currentPlan={plan} signedIn={signedIn} />

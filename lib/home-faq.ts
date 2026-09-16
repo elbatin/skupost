@@ -2,7 +2,7 @@ export const HOME_FAQ = [
   {
     question: "How does Skupost generate posts?",
     answer:
-      "You paste a public product page URL. Skupost reads the name, description, price, and brand, then writes text posts: 3 Reels, 1 carousel (5–7 slides), 5 Stories, 2 captions, and 2 ads.",
+      "You paste a public product page URL. Skupost reads the name, description, price, brand, and image from Amazon, Shopify, Walmart, and other shops, then writes text posts: 3 Reels, 1 carousel (5–7 slides), 5 Stories, 2 captions, and 2 ads.",
   },
   {
     question: "Does it create images or video?",

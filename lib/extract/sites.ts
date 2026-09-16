@@ -5,7 +5,37 @@ function unescapeImageUrl(url: string | undefined): string | undefined {
   let next = url.replace(/&amp;/g, "&").replace(/\\u002F/g, "/");
   if (next.startsWith("//")) next = `https:${next}`;
   if (next.startsWith("http://")) next = `https://${next.slice("http://".length)}`;
+  if (isJunkImageUrl(next)) return undefined;
   return next;
+}
+
+function isJunkImageUrl(url: string): boolean {
+  const lower = url.toLowerCase();
+  if (/\.gif(?:$|[?#])/i.test(lower)) return true;
+  if (/\/01rmk\+j4pjl/i.test(lower)) return true;
+  if (/\/11[a-z0-9+\-]{8,}\.(?:jpg|jpeg|png|webp)/i.test(lower)) return true;
+  if (/sprite|pixel|1x1|transparent|placeholder|grey-pixel|blank\./i.test(lower)) return true;
+  return false;
+}
+
+function firstRealImage(candidates: Array<string | undefined>): string | undefined {
+  const usable: string[] = [];
+  for (const candidate of candidates) {
+    const next = unescapeImageUrl(candidate);
+    if (next && !usable.includes(next)) usable.push(next);
+  }
+  if (usable.length === 0) return undefined;
+  const ranked = [...usable].sort((a, b) => imageScore(b) - imageScore(a));
+  return ranked[0];
+}
+
+function imageScore(url: string): number {
+  let score = 0;
+  if (/_AC_SL\d+/i.test(url)) score += 5;
+  if (/_SL\d+/i.test(url)) score += 3;
+  if (/\.(jpg|jpeg|png|webp)(?:$|[?#])/i.test(url)) score += 2;
+  if (url.length > 80) score += 1;
+  return score;
 }
 
 function decodeEntities(value: string): string {
@@ -46,6 +76,32 @@ function amazonHost(hostname: string): boolean {
   );
 }
 
+function listItemTexts(block: string): string[] {
+  if (!block) return [];
+  return block
+    .split(/class="a-list-item"[^>]*>/i)
+    .slice(1)
+    .map((chunk) =>
+      decodeEntities(
+        chunk
+          .replace(/<script[\s\S]*?<\/script>/gi, " ")
+          .replace(/<[^>]+>/g, " ")
+          .replace(/\s+/g, " ")
+          .trim(),
+      ),
+    )
+    .filter((line) => line.length >= 8);
+}
+
+function unescapeJsonString(value: string): string {
+  const decoded = value
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/\\n/g, " ")
+    .replace(/\\"/g, '"')
+    .replace(/\\\\/g, "\\");
+  return decodeEntities(decoded.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+}
+
 export function parseAmazon(
   _document: Document | null,
   html: string,
@@ -65,14 +121,12 @@ export function parseAmazon(
 
   const bulletBlock = html.match(/id="feature-bullets"[\s\S]{0,20000}/i)?.[0] ?? "";
   const bulletBlockBtf = html.match(/id="feature-bullets-btf"[\s\S]{0,20000}/i)?.[0] ?? "";
-  const bullets = [...bulletBlock.matchAll(/class="a-list-item">\s*([^<]{8,})/gi), ...bulletBlockBtf.matchAll(/class="a-list-item">\s*([^<]{8,})/gi)]
-    .map((m) => decodeEntities(m[1].replace(/\s+/g, " ").trim()))
-    .filter(
-      (line) =>
-        !/javascript|see more|see less|read more|daha fazla|devamını oku|aşağıdaki|make sure this fits|ürünün bu|expander|by placing your order|sipariş vererek|click to|tıklayın/i.test(
-          line,
-        ),
-    );
+  const bullets = [...listItemTexts(bulletBlock), ...listItemTexts(bulletBlockBtf)].filter(
+    (line) =>
+      !/javascript|see more|see less|read more|daha fazla|devamını oku|aşağıdaki|make sure this fits|ürünün bu|expander|by placing your order|sipariş vererek|click to|tıklayın/i.test(
+        line,
+      ),
+  );
   const overviewBlock = html.match(/id="productOverview_feature_div"[\s\S]{0,25000}/i)?.[0] ?? "";
   const overviewRows = [
     ...overviewBlock.matchAll(
@@ -129,18 +183,22 @@ export function parseAmazon(
       .join(" ")
       .trim() || undefined;
 
-  const storeHref = html.match(/href="\/stores\/([^/?"]+)/i);
+  const visitBrand = html.match(/Visit the\s+([^<]{2,80}?)\s+Store/i)?.[1];
+  const storeHref = html.match(/href="\/stores\/(?!page\b)([^/?"]+)/i)?.[1];
   const bylineInner = html.match(/id="bylineInfo"[^>]*>\s*([^<]+)/i)?.[1];
-  let brand = storeHref?.[1]
-    ? decodeEntities(storeHref[1].replace(/([a-z])([A-Z])/g, "$1 $2"))
-    : bylineInner
-      ? decodeEntities(bylineInner.replace(/\s+/g, " ").trim())
-      : "";
+  let brand = visitBrand
+    ? decodeEntities(visitBrand.replace(/\s+/g, " ").trim())
+    : storeHref
+      ? decodeEntities(storeHref.replace(/([a-z])([A-Z])/g, "$1 $2"))
+      : bylineInner
+        ? decodeEntities(bylineInner.replace(/\s+/g, " ").trim())
+        : "";
   brand = brand
     .replace(/’u ziyaret edin/gi, "")
     .replace(/^(visit the|brand:|marka:|marque\s*:|marca:)\s*/i, "")
     .replace(/\s+store$/i, "")
     .trim();
+  if (/^(page|stores)$/i.test(brand)) brand = "";
   if (!brand) {
     const poBrand = html.match(
       /id="po-brand"[\s\S]{0,400}class="a-span9[\s\S]{0,200}<span[^>]*>\s*([^<]+)/i,
@@ -148,8 +206,48 @@ export function parseAmazon(
     if (poBrand) brand = decodeEntities(poBrand.replace(/\s+/g, " ").trim());
   }
 
-  const offscreen = html.match(/class="a-offscreen">\s*([^<]+)/i)?.[1] ?? "";
-  let money = parseMoney(decodeEntities(offscreen));
+  let money: { price?: string; currency?: string } = {};
+  const twisterPriceJson = html.match(
+    /twister-plus-buying-options-price-data">(\{[\s\S]*?\})<\/div>/i,
+  )?.[1];
+  if (twisterPriceJson) {
+    try {
+      const parsed = JSON.parse(twisterPriceJson) as Record<string, unknown>;
+      const firstGroup = Object.values(parsed)[0];
+      const offer = Array.isArray(firstGroup) ? firstGroup[0] : firstGroup;
+      if (offer && typeof offer === "object") {
+        const row = offer as {
+          displayPrice?: string;
+          priceAmount?: number;
+          currencySymbol?: string;
+        };
+        if (typeof row.priceAmount === "number" && Number.isFinite(row.priceAmount)) {
+          money.price = String(row.priceAmount);
+        }
+        if (typeof row.displayPrice === "string") {
+          const fromDisplay = parseMoney(decodeEntities(row.displayPrice));
+          money = {
+            price: money.price ?? fromDisplay.price,
+            currency: fromDisplay.currency ?? money.currency,
+          };
+        }
+        if (!money.currency && typeof row.currencySymbol === "string") {
+          money.currency = parseMoney(row.currencySymbol).currency;
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  if (!money.price) {
+    for (const match of html.matchAll(/class="a-offscreen">\s*([^<]+)/gi)) {
+      const next = parseMoney(decodeEntities(match[1]));
+      if (next.price) {
+        money = { ...money, ...next };
+        break;
+      }
+    }
+  }
   const amountMatch = html.match(/"priceAmount"\s*:\s*([0-9]+(?:\.[0-9]+)?)/);
   if (!money.price && amountMatch) money = { ...money, price: amountMatch[1] };
   if (!money.price) {
@@ -174,54 +272,49 @@ export function parseAmazon(
     if (fromSymbol.currency) money.currency = fromSymbol.currency;
   }
   if (!money.currency) {
-    if (/amazon\.com\.tr/i.test(pageUrl.hostname) || /₺|TL/i.test(offscreen)) money.currency = "TRY";
+    if (/amazon\.com\.tr/i.test(pageUrl.hostname)) money.currency = "TRY";
     else if (/amazon\.co\.uk/i.test(pageUrl.hostname)) money.currency = "GBP";
     else if (/amazon\.(de|fr|it|es|nl)/i.test(pageUrl.hostname)) money.currency = "EUR";
     else if (/amazon\.com(\.|$)/i.test(pageUrl.hostname)) money.currency = "USD";
   }
 
-  const hiRes = html.match(/"hiRes"\s*:\s*"(https?:[^"]+|\/\/[^"]+)"/);
-  let image_url = hiRes ? hiRes[1] : undefined;
-  if (!image_url) {
-    const oldHi = html.match(/data-old-hires="(https?:[^"]+)"/i);
-    image_url = oldHi?.[1]?.replace(/&amp;/g, "&");
-  }
-  if (!image_url) {
-    const dyn = html.match(/data-a-dynamic-image="([^"]+)"/i);
-    if (dyn?.[1]) {
-      try {
-        const map = JSON.parse(dyn[1].replace(/&quot;/g, '"')) as Record<string, unknown>;
-        const first = Object.keys(map)[0];
-        if (first?.startsWith("http")) image_url = first;
-      } catch {
-        /* ignore */
-      }
+  const dynUrls: string[] = [];
+  for (const dyn of html.matchAll(/data-a-dynamic-image="([^"]+)"/gi)) {
+    if (!dyn[1]) continue;
+    try {
+      const map = JSON.parse(dyn[1].replace(/&quot;/g, '"')) as Record<string, unknown>;
+      dynUrls.push(...Object.keys(map));
+    } catch {
+      /* ignore */
     }
   }
-  if (!image_url) {
-    const large = html.match(/"large"\s*:\s*"(https:[^"]+)"/);
-    image_url = large?.[1]?.replace(/\\u002F/g, "/");
-  }
-  if (!image_url) {
-    const main = html.match(/"mainUrl"\s*:\s*"(https:[^"]+)"/) ?? html.match(/"mainImageUrl"\s*:\s*"(https:[^"]+)"/);
-    image_url = (main?.[1] ?? main?.[2])?.replace(/\\u002F/g, "/");
-  }
-  if (!image_url) {
-    image_url =
-      html.match(/id="landingImage"[^>]*src="(https:[^"]+)"/i)?.[1] ??
-      html.match(/id="imgBlkFront"[^>]*src="(https:[^"]+)"/i)?.[1] ??
-      html.match(/id="main-image"[^>]*src="(https:[^"]+)"/i)?.[1] ??
-      html.match(/id="ebooksImgBlkFront"[^>]*src="(https:[^"]+)"/i)?.[1] ??
-      html.match(/id="ivLargeImage"[^>]*src="(https:[^"]+)"/i)?.[1] ??
-      html.match(/id="altImages"[\s\S]{0,4000}src="(https:[^"]+media-amazon[^"]+)"/i)?.[1];
-  }
+  const mediaImages = [
+    ...html.matchAll(/https:\/\/m\.media-amazon\.com\/images\/I\/[^"'\\\s>]+\.(?:jpg|jpeg|png|webp)/gi),
+  ].map((m) => m[0]);
+  const image_url = firstRealImage([
+    html.match(/colorImages[\s\S]{0,4000}?"hiRes"\s*:\s*"(https?:[^"]+|\/\/[^"]+)"/)?.[1],
+    html.match(/"hiRes"\s*:\s*"(https?:[^"]+|\/\/[^"]+)"/)?.[1],
+    html.match(/data-old-hires="(https?:[^"]+)"/i)?.[1],
+    ...dynUrls,
+    html.match(/"large"\s*:\s*"(https:[^"]+)"/)?.[1],
+    html.match(/"mainUrl"\s*:\s*"(https:[^"]+)"/)?.[1],
+    html.match(/"mainImageUrl"\s*:\s*"(https:[^"]+)"/)?.[1],
+    html.match(/id="landingImage"[^>]*src="(https:[^"]+)"/i)?.[1],
+    html.match(/id="imgBlkFront"[^>]*src="(https:[^"]+)"/i)?.[1],
+    html.match(/id="main-image"[^>]*src="(https:[^"]+)"/i)?.[1],
+    html.match(/id="ebooksImgBlkFront"[^>]*src="(https:[^"]+)"/i)?.[1],
+    html.match(/id="ivLargeImage"[^>]*src="(https:[^"]+)"/i)?.[1],
+    html.match(/id="ivThumbs"[\s\S]{0,4000}src="(https:[^"]+media-amazon[^"]+)"/i)?.[1],
+    html.match(/id="altImages"[\s\S]{0,4000}src="(https:[^"]+media-amazon[^"]+)"/i)?.[1],
+    ...mediaImages,
+  ]);
 
   return {
     title,
     description,
     price: money.price,
     currency: money.currency,
-    image_url: unescapeImageUrl(image_url),
+    image_url,
     brand: brand || undefined,
   };
 }
@@ -232,17 +325,30 @@ export function parseEtsyFromHtml(html: string, pageUrl: URL): Partial<ProductDr
     .match(/data-buy-box-listing-title[^>]*>\s*([^<]+)/i)?.[1]
     ?.replace(/\s+/g, " ")
     .trim();
-  const priceText =
+  const amount =
     html.match(/product:price:amount["'][^>]*content=["']([^"']+)/i)?.[1] ??
-    html.match(/content=["']([^"']+)["'][^>]*product:price:amount/i)?.[1] ??
-    "";
-  const money = parseMoney(decodeEntities(priceText));
+    html.match(/content=["']([^"']+)["'][^>]*product:price:amount/i)?.[1];
+  const currencyMeta =
+    html.match(/product:price:currency["'][^>]*content=["']([^"']+)/i)?.[1] ??
+    html.match(/content=["']([^"']+)["'][^>]*product:price:currency/i)?.[1];
+  const money = parseMoney(decodeEntities(amount ?? ""));
+  if (!money.currency && currencyMeta) money.currency = currencyMeta.toUpperCase();
   const shop = html.match(/href="https:\/\/www\.etsy\.com\/shop\/([^"?]+)/i)?.[1];
+  const description = html
+    .match(/id="wt-content-toggle-product-details-read-more"[^>]*>([\s\S]{40,4000})<\/div>/i)?.[1]
+    ?.replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const image =
+    html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1] ??
+    html.match(/content=["']([^"']+)["'][^>]*property=["']og:image["']/i)?.[1];
   return {
     title: title ? decodeEntities(title) : undefined,
+    description: description ? decodeEntities(description).slice(0, 2000) : undefined,
     price: money.price,
     currency: money.currency,
-    brand: shop ? decodeEntities(shop.replace(/[-_]/g, " ")) : undefined,
+    image_url: unescapeImageUrl(image),
+    brand: shop ? decodeEntities(shop.replace(/[-_]/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2")) : undefined,
   };
 }
 
@@ -254,13 +360,23 @@ export function parseEbayFromHtml(html: string, pageUrl: URL): Partial<ProductDr
   const price =
     html.match(/itemprop="price"[^>]*content="([^"]+)"/i)?.[1] ??
     html.match(/class="x-price-primary[\s\S]{0,200}class="ux-textspans">([^<]+)/i)?.[1];
+  const currency =
+    html.match(/itemprop="priceCurrency"[^>]*content="([^"]+)"/i)?.[1];
   const money = parseMoney(decodeEntities(price ?? ""));
-  const image = html.match(/itemprop="image"[^>]*src="(https:[^"]+)"/i)?.[1];
+  const image =
+    html.match(/itemprop="image"[^>]*src="(https:[^"]+)"/i)?.[1] ??
+    html.match(/itemprop="image"[^>]*content="(https:[^"]+)"/i)?.[1];
+  const description = html
+    .match(/itemprop="description"[^>]*>([\s\S]{40,2500})<\//i)?.[1]
+    ?.replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   return {
     title: title ? decodeEntities(title.replace(/\s+/g, " ").trim()) : undefined,
+    description: description ? decodeEntities(description) : undefined,
     price: money.price,
-    currency: money.currency,
-    image_url: image,
+    currency: money.currency ?? (currency ? decodeEntities(currency) : undefined),
+    image_url: unescapeImageUrl(image),
   };
 }
 
@@ -295,11 +411,17 @@ export function parseTargetFromHtml(html: string, pageUrl: URL): Partial<Product
   const money = parseMoney(decodeEntities(price ?? ""));
   const image = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1];
   const brand = html.match(/data-test=["']shop-all-brand["'][^>]*>\s*([^<]+)/i)?.[1];
+  const description = html
+    .match(/data-test=["']item-details-description["'][^>]*>([\s\S]{20,2500})<\//i)?.[1]
+    ?.replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   return {
     title: title ? decodeEntities(title.replace(/\s+/g, " ").trim()) : undefined,
+    description: description ? decodeEntities(description) : undefined,
     price: money.price,
     currency: money.currency ?? "USD",
-    image_url: image,
+    image_url: unescapeImageUrl(image),
     brand: brand ? decodeEntities(brand.replace(/\s+/g, " ").trim()) : undefined,
   };
 }
@@ -308,14 +430,23 @@ export function parseWalmartFromHtml(html: string, pageUrl: URL): Partial<Produc
   if (!/(^|\.)walmart\.com$/i.test(pageUrl.hostname)) return {};
   const title =
     html.match(/itemprop="name"[^>]*>\s*([^<]+)/i)?.[1] ??
-    html.match(/id="main-title"[^>]*>\s*([^<]+)/i)?.[1];
-  const price = html.match(/itemprop="price"[^>]*content="([^"]+)"/i)?.[1];
-  const image = html.match(/property="og:image"[^>]*content="([^"]+)"/i)?.[1];
+    html.match(/id="main-title"[^>]*>\s*([^<]+)/i)?.[1] ??
+    html.match(/"name"\s*:\s*"([^"\\]{8,180})"/)?.[1];
+  const price =
+    html.match(/itemprop="price"[^>]*content="([^"]+)"/i)?.[1] ??
+    html.match(/"currentPrice"\s*:\s*\{\s*"price"\s*:\s*([0-9.]+)/)?.[1];
+  const image =
+    html.match(/property="og:image"[^>]*content="([^"]+)"/i)?.[1] ??
+    html.match(/"thumbnailUrl"\s*:\s*"(https:[^"]+)"/)?.[1];
+  const brand = html.match(/"brand"\s*:\s*"([^"\\]{2,80})"/)?.[1];
+  const description = html.match(/"shortDescription"\s*:\s*"((?:\\.|[^"\\])+)"/)?.[1];
   return {
     title: title ? decodeEntities(title.replace(/\s+/g, " ").trim()) : undefined,
+    description: description ? unescapeJsonString(description).slice(0, 2000) : undefined,
     price: price ? decodeEntities(price) : undefined,
     currency: "USD",
-    image_url: image,
+    image_url: unescapeImageUrl(image),
+    brand: brand ? unescapeJsonString(brand) : undefined,
   };
 }
 
@@ -324,7 +455,11 @@ export function parseShopifyFromHtml(html: string): Partial<ProductDraft> {
     html.match(
       /<script[^>]*type=["']application\/json["'][^>]*id=["']ProductJson-[^"']+["'][^>]*>([\s\S]*?)<\/script>/i,
     ) ?? html.match(/id=["']ProductJson-[^"']+["'][^>]*>(\{[\s\S]*?\})<\/script>/i);
-  if (!json?.[1]) return {};
+  const currency =
+    html.match(/Shopify\.currency\s*=\s*\{[^}]*"active"\s*:\s*"([A-Z]{3})"/)?.[1] ??
+    html.match(/"currencyCode"\s*:\s*"([A-Z]{3})"/)?.[1] ??
+    html.match(/product:price:currency["'][^>]*content=["']([A-Z]{3})/i)?.[1];
+  if (!json?.[1]) return currency ? { currency } : {};
   try {
     const data = JSON.parse(json[1]) as {
       title?: string;
@@ -346,9 +481,71 @@ export function parseShopifyFromHtml(html: string): Partial<ProductDraft> {
       description: data.description?.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
       brand: data.vendor,
       price,
+      currency,
       image_url: image?.startsWith("//") ? `https:${image}` : image,
     };
   } catch {
-    return {};
+    return currency ? { currency } : {};
   }
+}
+
+export function parseHepsiburadaFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
+  if (!/(^|\.)hepsiburada\.com$/i.test(pageUrl.hostname)) return {};
+  const title =
+    html.match(/"productName"\s*:\s*"((?:\\.|[^"\\])+)"/)?.[1] ??
+    html.match(/id="product-name"[^>]*>\s*([^<]+)/i)?.[1];
+  const price =
+    html.match(/"currentPrice"\s*:\s*\{\s*"value"\s*:\s*([0-9.]+)/)?.[1] ??
+    html.match(/itemprop="price"[^>]*content="([^"]+)"/i)?.[1];
+  const brand =
+    html.match(/"brandName"\s*:\s*"((?:\\.|[^"\\])+)"/)?.[1] ??
+    html.match(/itemprop="brand"[^>]*>\s*([^<]+)/i)?.[1];
+  const image =
+    html.match(/property="og:image"[^>]*content="([^"]+)"/i)?.[1] ??
+    html.match(/"mediaList"[\s\S]{0,400}"url"\s*:\s*"(https:[^"]+)"/)?.[1];
+  const description = html
+    .match(/id="productDescriptionContent"[^>]*>([\s\S]{12,3000})<\//i)?.[1]
+    ?.replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return {
+    title: title ? unescapeJsonString(title).replace(/\s+/g, " ").trim() : undefined,
+    description: description ? decodeEntities(description) : undefined,
+    price: price ? decodeEntities(price) : undefined,
+    currency: "TRY",
+    image_url: unescapeImageUrl(image),
+    brand: brand ? unescapeJsonString(brand) : undefined,
+  };
+}
+
+export function parseTrendyolFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
+  if (!/(^|\.)trendyol\.com$/i.test(pageUrl.hostname)) return {};
+  const bootIdx = html.search(/__PRODUCT_DETAIL_APP_INITIAL_STATE__/);
+  const slice = bootIdx >= 0 ? html.slice(bootIdx, bootIdx + 80_000) : html.slice(0, 80_000);
+  const title =
+    slice.match(/"name"\s*:\s*"((?:\\.|[^"\\]){6,200})"/)?.[1] ??
+    html.match(/property="og:title"[^>]*content="([^"]+)"/i)?.[1];
+  const brand =
+    slice.match(/"brand"\s*:\s*\{\s*"name"\s*:\s*"((?:\\.|[^"\\])+)"/)?.[1] ??
+    slice.match(/"brandName"\s*:\s*"((?:\\.|[^"\\])+)"/)?.[1];
+  const price =
+    slice.match(/"sellingPrice"\s*:\s*\{\s*"value"\s*:\s*([0-9.]+)/)?.[1] ??
+    slice.match(/"price"\s*:\s*\{\s*"sellingPrice"\s*:\s*([0-9.]+)/)?.[1] ??
+    slice.match(/"salePrice"\s*:\s*([0-9.]+)/)?.[1];
+  const image =
+    slice.match(/"images"\s*:\s*\[\s*"(\/\/[^"]+|https:[^"]+)"/)?.[1] ??
+    html.match(/property="og:image"[^>]*content="([^"]+)"/i)?.[1];
+  const description = slice
+    .match(/"description"\s*:\s*"((?:\\.|[^"\\]){20,})"/)?.[1]
+    ?.replace(/<[^>]+>/g, " ");
+  return {
+    title: title ? unescapeJsonString(title).replace(/\s+/g, " ").trim() : undefined,
+    description: description
+      ? unescapeJsonString(description).replace(/\s+/g, " ").trim().slice(0, 2000)
+      : undefined,
+    price: price || undefined,
+    currency: "TRY",
+    image_url: unescapeImageUrl(image),
+    brand: brand ? unescapeJsonString(brand) : undefined,
+  };
 }

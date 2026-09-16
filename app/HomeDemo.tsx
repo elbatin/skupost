@@ -214,9 +214,9 @@ export function HomeDemo({
             .
           </h1>
           <p className="max-w-measure text-body">
-            Built for shops with a product page on Amazon, Etsy, Shopify, or anywhere
-            public. Paste the link. Get seven days of copy you can post. You still
-            shoot the photos.
+            Built for shops with a product page on Amazon, Etsy, Shopify, Walmart, or
+            anywhere public. Paste the product URL — not a search page. We read the
+            listing, then write seven days of copy. You still shoot the photos.
           </p>
           <form
             onSubmit={onGenerate}
@@ -253,7 +253,14 @@ export function HomeDemo({
                 <p className="text-small break-words">
                   Read: {product.title}
                   {product.price ? ` · ${product.price}${product.currency ? ` ${product.currency}` : ""}` : ""}
+                  {product.brand ? ` · ${product.brand}` : ""}
                 </p>
+                {product.description ? (
+                  <p className="text-small break-words">
+                    {product.description.slice(0, 220)}
+                    {product.description.length > 220 ? "…" : ""}
+                  </p>
+                ) : null}
                 <p className="text-small">
                   Filled:{" "}
                   {[
@@ -267,6 +274,7 @@ export function HomeDemo({
                     .filter(Boolean)
                     .join(", ")}
                   .
+                  {!product.price ? " No price on this page — posts will not invent one." : ""}
                 </p>
               </div>
             ) : null}

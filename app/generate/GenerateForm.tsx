@@ -303,6 +303,11 @@ export function GenerateForm({
           This listing is thin. Add a short description by hand, then Generate — the posts stay closer to the product.
         </p>
       ) : null}
+      {draft.title.trim() && !draft.price?.trim() ? (
+        <p className="text-small">
+          No price on this page. Add it by hand if you want ads and captions to mention cost.
+        </p>
+      ) : null}
 
       {detailsOpen ? (
         <Card>

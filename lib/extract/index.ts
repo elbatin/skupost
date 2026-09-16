@@ -9,7 +9,7 @@ function asDraft(parsed: Partial<ProductDraft>): ProductDraft | null {
     title,
     description: parsed.description?.trim() || null,
     price: parsed.price?.trim() || null,
-    currency: parsed.currency?.trim() || null,
+    currency: parsed.price?.trim() ? parsed.currency?.trim() || null : null,
     image_url: parsed.image_url?.trim() || null,
     brand: parsed.brand?.trim() || null,
   };
@@ -19,6 +19,9 @@ async function shopifyJsonFill(
   pageUrl: URL,
   current: Partial<ProductDraft>,
 ): Promise<Partial<ProductDraft>> {
+  if (current.title && current.price && current.description && current.image_url) {
+    return current;
+  }
   const handle = pageUrl.pathname.match(/\/products\/([^/?#]+)/i)?.[1];
   if (!handle) return current;
   try {
@@ -37,6 +40,7 @@ async function shopifyJsonFill(
     } | null;
     const product = payload?.product;
     if (!product) return current;
+    const image = product.images?.[0]?.src;
     return {
       title: current.title || product.title,
       description:
@@ -44,7 +48,7 @@ async function shopifyJsonFill(
         product.body_html?.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
       brand: current.brand || product.vendor,
       price: current.price || product.variants?.[0]?.price,
-      image_url: current.image_url || product.images?.[0]?.src,
+      image_url: current.image_url || (image?.startsWith("//") ? `https:${image}` : image),
       currency: current.currency || currencyFromHost(pageUrl.hostname),
     };
   } catch {
@@ -60,14 +64,16 @@ export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
   ) {
     throw new ExtractError("no_title");
   }
-  const wall = /javascript is disabled|enable javascript|captcha|robot check|validatecaptcha|opfcaptcha/i.test(
-    html,
-  );
+  const wall =
+    html.length < 40_000 &&
+    /javascript is disabled|enable javascript|please enable js|captcha|robot check|validatecaptcha|opfcaptcha|datadome|captcha-delivery|cf-error-details|attention required!|just a moment|sorry, you have been blocked|cloudflare ray id|correios\.donotsend/i.test(
+      html,
+    );
   const amazonCaptcha =
     /amazon/i.test(finalUrl.hostname) &&
     /id="captchacharacters"/i.test(html) &&
     !/id="productTitle"/i.test(html);
-  if ((wall && html.length < 20_000) || amazonCaptcha) {
+  if ((wall && !/id="productTitle"/i.test(html)) || amazonCaptcha) {
     throw new ExtractError("blocked_by_site");
   }
   let parsed = parseProductHtml(html, finalUrl);

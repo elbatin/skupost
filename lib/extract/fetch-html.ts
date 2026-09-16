@@ -1,6 +1,7 @@
 import { lookup as dnsLookup } from "node:dns";
 import { Agent, fetch as undiciFetch } from "undici";
 import { amazonProductUrl } from "./amazon-url";
+import { amazonContinueUrl, isAmazonContinueWall, isAmazonImageCaptcha } from "./amazon-wall";
 import { ExtractError } from "./types";
 import {
   assertPublicHostname,
@@ -11,12 +12,18 @@ import {
 
 const MAX_BYTES = 4_194_304;
 const TIMEOUT_MS = 18_000;
-const MAX_REDIRECTS = 5;
+const MAX_REDIRECTS = 8;
 const BROWSER_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 type HeaderProfile = "browser" | "plain";
+type CookieJar = Map<string, string>;
 
-function requestHeaders(url: URL, profile: HeaderProfile): Record<string, string> {
+function requestHeaders(
+  url: URL,
+  profile: HeaderProfile,
+  jar: CookieJar,
+  referer?: string,
+): Record<string, string> {
   const lang = url.hostname.endsWith(".tr")
     ? "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7"
     : "en-US,en;q=0.9";
@@ -27,13 +34,47 @@ function requestHeaders(url: URL, profile: HeaderProfile): Record<string, string
     "accept-encoding": "gzip, deflate",
     "cache-control": "no-cache",
   };
+  const cookie = cookieHeader(jar);
+  if (cookie) headers.cookie = cookie;
+  if (referer) headers.referer = referer;
   if (profile === "browser") {
     headers["upgrade-insecure-requests"] = "1";
-    if (/(^|\.)amazon\./i.test(url.hostname)) {
+    if (!headers.referer && /(^|\.)amazon\./i.test(url.hostname)) {
       headers.referer = `${url.origin}/`;
     }
   }
   return headers;
+}
+
+function applySetCookie(jar: CookieJar, response: Response): void {
+  const cookies =
+    typeof response.headers.getSetCookie === "function" ? response.headers.getSetCookie() : [];
+  for (const raw of cookies) {
+    const pair = raw.split(";", 1)[0] ?? "";
+    const eq = pair.indexOf("=");
+    if (eq <= 0) continue;
+    const name = pair.slice(0, eq).trim();
+    const value = pair.slice(eq + 1).trim();
+    if (!name) continue;
+    if (/max-age=0/i.test(raw) || /expires=thu, 01[- ]jan[- ]1970/i.test(raw)) {
+      jar.delete(name);
+      continue;
+    }
+    jar.set(name, value);
+  }
+}
+
+function cookieHeader(jar: CookieJar): string | undefined {
+  if (jar.size === 0) return undefined;
+  return [...jar.entries()].map(([name, value]) => `${name}=${value}`).join("; ");
+}
+
+async function drain(response: Response): Promise<void> {
+  try {
+    await response.arrayBuffer();
+  } catch {
+    /* ignore */
+  }
 }
 
 const agent = new Agent({
@@ -127,6 +168,7 @@ export async function fetchSameOriginJson(
     headers: {
       "user-agent": BROWSER_UA,
       accept: "application/json",
+      referer: pageUrl.href,
     },
     signal,
     dispatcher: agent,
@@ -145,15 +187,18 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
   const amazon = /(^|\.)amazon\./i.test(current.hostname);
   const profiles: HeaderProfile[] = amazon ? ["plain", "browser"] : ["browser"];
   let profileIndex = 0;
+  const jar: CookieJar = new Map();
+  let amazonHandshakeDone = false;
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     await resolvePublicAddresses(current.hostname);
+    const profile = profiles[profileIndex] ?? "browser";
     let response: Response;
     try {
       response = (await undiciFetch(current, {
         method: "GET",
         redirect: "manual",
-        headers: requestHeaders(current, profiles[profileIndex] ?? "browser"),
+        headers: requestHeaders(current, profile, jar),
         signal: deadline,
         dispatcher: agent,
       })) as unknown as Response;
@@ -164,10 +209,12 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
       if (/timeout|aborted/i.test(message)) throw new ExtractError("timeout");
       throw new ExtractError("fetch_failed");
     }
+    applySetCookie(jar, response);
 
     if (response.status >= 300 && response.status < 400) {
       if (hop === MAX_REDIRECTS) throw new ExtractError("too_many_redirects");
       const location = response.headers.get("location");
+      await drain(response);
       if (!location) throw new ExtractError("fetch_failed");
       current = canonicalizeProductUrl(
         parsePublicHttpUrl(new URL(location, current).toString()),
@@ -177,6 +224,7 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
     }
 
     if (response.status === 403 || response.status === 401 || response.status === 429) {
+      await drain(response);
       if (profileIndex < profiles.length - 1) {
         profileIndex += 1;
         hop -= 1;
@@ -184,23 +232,60 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
       }
       throw new ExtractError("blocked_by_site");
     }
-    if (!response.ok) throw new ExtractError("fetch_failed");
+    if (!response.ok) {
+      await drain(response);
+      throw new ExtractError("fetch_failed");
+    }
 
     const type = mediaType(response.headers.get("content-type"));
     if (isRejectedMediaType(type)) {
+      await drain(response);
       throw new ExtractError("unsupported_type");
     }
 
+    let html: string;
     if (type === "text/html" || type === "application/xhtml+xml") {
-      const html = await response.text();
+      html = await response.text();
       if (html.length > MAX_BYTES) throw new ExtractError("too_large");
-      return { html, finalUrl: current };
+    } else {
+      const body = await readLimitedBody(response);
+      if (!maySniffHtml(type) || !looksLikeHtml(body)) {
+        throw new ExtractError("unsupported_type");
+      }
+      html = new TextDecoder("utf-8").decode(body);
     }
-    const body = await readLimitedBody(response);
-    if (maySniffHtml(type) && looksLikeHtml(body)) {
-      return { html: new TextDecoder("utf-8").decode(body), finalUrl: current };
+
+    if (amazon && isAmazonImageCaptcha(html)) {
+      throw new ExtractError("blocked_by_site");
     }
-    throw new ExtractError("unsupported_type");
+    if (amazon && isAmazonContinueWall(html)) {
+      if (amazonHandshakeDone) throw new ExtractError("blocked_by_site");
+      const continueUrl = amazonContinueUrl(current, html);
+      if (!continueUrl) throw new ExtractError("blocked_by_site");
+      parsePublicHttpUrl(continueUrl.toString());
+      await resolvePublicAddresses(continueUrl.hostname);
+      let pass: Response;
+      try {
+        pass = (await undiciFetch(continueUrl, {
+          method: "GET",
+          redirect: "manual",
+          headers: requestHeaders(continueUrl, profile, jar, current.href),
+          signal: deadline,
+          dispatcher: agent,
+        })) as unknown as Response;
+      } catch (error) {
+        if (error instanceof ExtractError) throw error;
+        if (deadline.aborted) throw new ExtractError("timeout");
+        throw new ExtractError("blocked_by_site");
+      }
+      applySetCookie(jar, pass);
+      await drain(pass);
+      amazonHandshakeDone = true;
+      hop -= 1;
+      continue;
+    }
+
+    return { html, finalUrl: current };
   }
 
   throw new ExtractError("too_many_redirects");

@@ -2,13 +2,18 @@ import assert from "node:assert/strict";
 import {
   parseAmazon,
   parseEbayFromHtml,
+  parseEtsyFromHtml,
+  parseHepsiburadaFromHtml,
   parseItempropFromHtml,
   parseShopifyFromHtml,
   parseTargetFromHtml,
+  parseTrendyolFromHtml,
   parseWalmartFromHtml,
 } from "../lib/extract/sites.ts";
 import { parseJsonLdFromHtml } from "../lib/extract/json-ld.ts";
+import { parseOpenGraphFromHtml } from "../lib/extract/open-graph.ts";
 import { amazonProductUrl } from "../lib/extract/amazon-url.ts";
+import { amazonContinueUrl, isAmazonContinueWall } from "../lib/extract/amazon-wall.ts";
 
 function cleanProductTitle(raw) {
   let title = raw.replace(/\s+/g, " ").trim();
@@ -186,14 +191,34 @@ const amazonHttp = parseAmazon(
 );
 assert.equal(amazonHttp.image_url, "https://m.media-amazon.com/images/I/http.jpg");
 
+const amazonGifSkip = parseAmazon(
+  null,
+  `<span id="productTitle">Tote</span>
+<img id="landingImage" data-a-dynamic-image="{&quot;https://m.media-amazon.com/images/I/01RmK+J4pJL._AC_.gif&quot;:[40,60]}">
+https://m.media-amazon.com/images/I/71realproduct._AC_SL1500_.jpg`,
+  new URL("https://www.amazon.com/dp/B0D3HLNGT8"),
+);
+assert.equal(amazonGifSkip.image_url, "https://m.media-amazon.com/images/I/71realproduct._AC_SL1500_.jpg");
+
+const amazonRankImage = parseAmazon(
+  null,
+  `<span id="productTitle">Tote</span>
+https://m.media-amazon.com/images/I/81small.jpg
+https://m.media-amazon.com/images/I/71hires._AC_SL1500_.jpg`,
+  new URL("https://www.amazon.com/dp/B0D3HLNGT8"),
+);
+assert.equal(amazonRankImage.image_url, "https://m.media-amazon.com/images/I/71hires._AC_SL1500_.jpg");
+
 const shopify = parseShopifyFromHtml(`
 <script type="application/json" id="ProductJson-template">
 {"title":"Canvas Tote","description":"<p>Durable canvas tote bag built to last</p>","vendor":"Mill Hollow","price":4500,"featured_image":"//cdn.shopify.com/tote.jpg"}
 </script>
+<script>Shopify.currency = {"active":"USD"}</script>
 `);
 assert.equal(shopify.title, "Canvas Tote");
 assert.equal(shopify.brand, "Mill Hollow");
 assert.equal(shopify.price, "45");
+assert.equal(shopify.currency, "USD");
 assert.equal(shopify.image_url, "https://cdn.shopify.com/tote.jpg");
 
 const ld = parseJsonLdFromHtml(`
@@ -204,6 +229,30 @@ const ld = parseJsonLdFromHtml(`
 assert.equal(ld.title, "Oak Side Table");
 assert.equal(ld.price, "129.00");
 assert.equal(ld.brand, "Hearth Co");
+
+const ldGroup = parseJsonLdFromHtml(`
+<script type="application/ld+json">
+{"@type":"ProductGroup","name":"Crest Hoodie","description":"Soft cotton hoodie.","brand":{"name":"Gymshark | We Do Gym"},"hasVariant":[{"@type":"Product","offers":{"price":40,"priceCurrency":"USD"}}]}
+</script>
+`);
+assert.equal(ldGroup.title, "Crest Hoodie");
+assert.equal(ldGroup.price, "40");
+assert.equal(ldGroup.currency, "USD");
+assert.equal(ldGroup.brand, "Gymshark | We Do Gym");
+
+const ogTwitter = parseOpenGraphFromHtml(
+  `<meta property="og:title" content="Crest Hoodie">
+<meta property="og:image" content="http://cdn.shopify.com/hoodie.jpg">
+<meta name="twitter:label1" content="Price">
+<meta name="twitter:data1" content="$40">
+<meta name="twitter:label2" content="Brand">
+<meta name="twitter:data2" content="Gymshark">`,
+  new URL("https://www.gymshark.com/products/crest"),
+);
+assert.equal(ogTwitter.price, "40");
+assert.equal(ogTwitter.currency, "USD");
+assert.equal(ogTwitter.brand, "Gymshark");
+assert.equal(ogTwitter.image_url, "https://cdn.shopify.com/hoodie.jpg");
 
 const itempropHtml = `
 <div itemprop="name">Walnut Bowl</div>
@@ -243,6 +292,13 @@ const amazonPoBrand = parseAmazon(
   new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
 );
 assert.equal(amazonPoBrand.brand, "Acme Co");
+
+const amazonVisitBrand = parseAmazon(
+  null,
+  `<span id="productTitle">iPad</span><a href="/stores/page/ABC">x</a><a id="bylineInfo" href="/stores/Apple/page/1">Visit the Apple Store</a>`,
+  new URL("https://www.amazon.com/dp/B09G9FPHY6"),
+);
+assert.equal(amazonVisitBrand.brand, "Apple");
 
 const amazonWhole = parseAmazon(
   null,
@@ -315,9 +371,99 @@ assert.equal(
   "https://www.amazon.com.tr/dp/B0D3HLNGT8",
 );
 assert.equal(amazonProductUrl("https://www.amazon.com.tr/s?k=aski")?.searchOnly, true);
-assert.equal(
-  amazonProductUrl("https://www.amazon.com.tr/foo?asin=B0D3HLNGT8")?.href,
-  "https://www.amazon.com.tr/dp/B0D3HLNGT8",
+assert.equal(amazonProductUrl("https://www.amazon.com.tr/foo?asin=B0D3HLNGT8")?.href, "https://www.amazon.com.tr/dp/B0D3HLNGT8");
+
+const amazonSkipOffscreen = parseAmazon(
+  null,
+  `<span id="productTitle">Tote</span><span class="a-offscreen">Filtering reviews</span><span class="a-offscreen">$24.00</span>`,
+  new URL("https://www.amazon.com/dp/B0D3HLNGT8"),
 );
+assert.equal(amazonSkipOffscreen.price, "24");
+assert.equal(amazonSkipOffscreen.currency, "USD");
+
+const amazonTwisterPrice = parseAmazon(
+  null,
+  `<span id="productTitle">Askı</span><div class="aok-hidden twister-plus-buying-options-price-data">{"desktop_buybox_group_1":[{"displayPrice":"189,00 TL","priceAmount":189.00,"currencySymbol":"TL"}]}</div>`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.equal(amazonTwisterPrice.price, "189");
+assert.equal(amazonTwisterPrice.currency, "TRY");
+
+const amazonNestedBullet = parseAmazon(
+  null,
+  `<span id="productTitle">Askı</span><div id="feature-bullets"><span class="a-list-item"><span class="a-text-bold">Kaymaz:</span> Omuz düşmez.</span></div>`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.match(amazonNestedBullet.description ?? "", /Kaymaz/);
+
+const amazonIvThumbs = parseAmazon(
+  null,
+  `<span id="productTitle">Tote</span><div id="ivThumbs"><img src="https://m.media-amazon.com/images/I/thumb.jpg"></div>`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.equal(amazonIvThumbs.image_url, "https://m.media-amazon.com/images/I/thumb.jpg");
+
+const amazonColorImages = parseAmazon(
+  null,
+  `<span id="productTitle">Tote</span>colorImages:{"initial":[{"hiRes":"https://m.media-amazon.com/images/I/color.jpg"}]}`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.equal(amazonColorImages.image_url, "https://m.media-amazon.com/images/I/color.jpg");
+
+const wallHtml = `<form action="/errors/validateCaptcha"><input type="hidden" name="amzn" value="abc==" /><input type="hidden" name="amzn-r" value="&#047;" /><input name="field-keywords" value="TRBPEU" /></form>`;
+assert.equal(isAmazonContinueWall(wallHtml), true);
+assert.equal(
+  amazonContinueUrl(new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"), wallHtml)?.href,
+  "https://www.amazon.com.tr/errors/validateCaptcha?amzn=abc%3D%3D&amzn-r=%2Fdp%2FB0D3HLNGT8&field-keywords=TRBPEU",
+);
+assert.equal(isAmazonContinueWall(`<span id="productTitle">Tote</span>${wallHtml}`), false);
+
+const etsy = parseEtsyFromHtml(
+  `<h1 data-buy-box-listing-title>Canvas Tote</h1>
+<meta property="og:image" content="https://i.etsystatic.com/tote.jpg">
+<meta property="product:price:amount" content="32.00">
+<meta property="product:price:currency" content="USD">
+<a href="https://www.etsy.com/shop/MillHollow">shop</a>
+<div id="wt-content-toggle-product-details-read-more">Heavy canvas tote with a boxed base for groceries and markets.</div>`,
+  new URL("https://www.etsy.com/listing/1/canvas-tote"),
+);
+assert.equal(etsy.title, "Canvas Tote");
+assert.equal(etsy.price, "32");
+assert.equal(etsy.currency, "USD");
+assert.equal(etsy.brand, "Mill Hollow");
+assert.match(etsy.description ?? "", /Heavy canvas/);
+assert.equal(etsy.image_url, "https://i.etsystatic.com/tote.jpg");
+
+const hepsi = parseHepsiburadaFromHtml(
+  `<script>"productName":"Pamuk Havlu","brandName":"Evtex","currentPrice":{"value":149.9}</script>
+<meta property="og:image" content="https://productimages.hepsiburada.net/towel.jpg">
+<div id="productDescriptionContent"><p>500 gsm pamuk havlu, 50x90 cm.</p></div>`,
+  new URL("https://www.hepsiburada.com/pamuk-havlu-p-HBV00000"),
+);
+assert.equal(hepsi.title, "Pamuk Havlu");
+assert.equal(hepsi.brand, "Evtex");
+assert.equal(hepsi.price, "149.9");
+assert.equal(hepsi.currency, "TRY");
+assert.match(hepsi.description ?? "", /500 gsm/);
+
+const trendyol = parseTrendyolFromHtml(
+  `window.__PRODUCT_DETAIL_APP_INITIAL_STATE__ = {"product":{"name":"Slim Askı 20'li","brand":{"name":"Orret"},"salePrice":189,"images":["https://cdn.dsmcdn.com/aski.jpg"],"description":"Dolap ici slim plastik askı seti, 20 adet."}}`,
+  new URL("https://www.trendyol.com/orret/slim-aski-p-123"),
+);
+assert.equal(trendyol.title, "Slim Askı 20'li");
+assert.equal(trendyol.brand, "Orret");
+assert.equal(trendyol.price, "189");
+assert.equal(trendyol.currency, "TRY");
+assert.match(trendyol.image_url ?? "", /dsmcdn/);
+
+const walmartRich = parseWalmartFromHtml(
+  `<h1 id="main-title">Paper Towels</h1>
+<script>"currentPrice":{"price":12.97},"brand":"Bounty","shortDescription":"\\u003cp\\u003e12 double rolls.\\u003c/p\\u003e","thumbnailUrl":"https://i5.walmartimages.com/towels.jpg"</script>`,
+  new URL("https://www.walmart.com/ip/123"),
+);
+assert.equal(walmartRich.brand, "Bounty");
+assert.equal(walmartRich.description, "12 double rolls.");
+assert.equal(walmartRich.image_url, "https://i5.walmartimages.com/towels.jpg");
 
 console.log("extract fixtures ok");
+

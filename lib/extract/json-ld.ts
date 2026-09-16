@@ -47,17 +47,33 @@ function collectNodes(value: JsonValue, into: { [key: string]: JsonValue }[]): v
   if (!rec) return;
   into.push(rec);
   if (rec["@graph"]) collectNodes(rec["@graph"], into);
+  if (rec.hasVariant) collectNodes(rec.hasVariant, into);
+  if (rec.offers) collectNodes(rec.offers, into);
+}
+
+function firstOffer(node: { [key: string]: JsonValue }): { [key: string]: JsonValue } | null {
+  const offersRaw = node.offers;
+  if (Array.isArray(offersRaw)) {
+    for (const item of offersRaw) {
+      const rec = asRecord(item);
+      if (rec) return rec;
+    }
+    return null;
+  }
+  return asRecord(offersRaw);
 }
 
 function fromProduct(node: { [key: string]: JsonValue }): Partial<ProductDraft> {
-  const offersRaw = node.offers;
-  const offers = Array.isArray(offersRaw) ? asRecord(offersRaw[0]) : asRecord(offersRaw);
+  const offers = firstOffer(node);
+  const variant = Array.isArray(node.hasVariant) ? asRecord(node.hasVariant[0]) : asRecord(node.hasVariant);
+  const nested = variant ? firstOffer(variant) : null;
   return {
     title: firstString(node.name) ?? undefined,
     description: firstString(node.description) ?? undefined,
-    price: firstString(offers?.price ?? offers?.lowPrice) ?? undefined,
-    currency: firstString(offers?.priceCurrency) ?? undefined,
-    image_url: firstString(node.image) ?? undefined,
+    price: firstString(offers?.price ?? offers?.lowPrice ?? nested?.price ?? nested?.lowPrice) ?? undefined,
+    currency:
+      firstString(offers?.priceCurrency ?? nested?.priceCurrency) ?? undefined,
+    image_url: firstString(node.image ?? variant?.image) ?? undefined,
     brand: firstString(node.brand) ?? undefined,
   };
 }

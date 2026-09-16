@@ -33,8 +33,8 @@ export default async function HistoryPage() {
       <h1 className="font-heading text-h1 font-bold">History</h1>
       {!list.length ? (
         <EmptyState
-          title="No generations yet. Generate your first post →"
-          body=""
+          title="No generations yet"
+          body="Paste a product page to write the first week of posts."
           action={
             <Link href="/generate" className="text-small font-semibold underline">
               Generate your first post →
