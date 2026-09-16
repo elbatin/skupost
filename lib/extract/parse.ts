@@ -204,7 +204,10 @@ export function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<Pro
   if (
     merged.image_url &&
     (/\.gif(?:$|[?#])/i.test(merged.image_url) ||
-      /sprite|pixel|1x1|transparent|placeholder/i.test(merged.image_url))
+      /sprite|1x1|grey-pixel|blank\./i.test(merged.image_url) ||
+      /\/(?:transparent|placeholder|pixel)\.(?:gif|png|jpg|jpeg|webp)(?:$|[?#])/i.test(
+        merged.image_url,
+      ))
   ) {
     merged.image_url = undefined;
   }

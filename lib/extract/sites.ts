@@ -14,7 +14,10 @@ function isJunkImageUrl(url: string): boolean {
   if (/\.gif(?:$|[?#])/i.test(lower)) return true;
   if (/\/01rmk\+j4pjl/i.test(lower)) return true;
   if (/\/11[a-z0-9+\-]{8,}\.(?:jpg|jpeg|png|webp)/i.test(lower)) return true;
-  if (/sprite|pixel|1x1|transparent|placeholder|grey-pixel|blank\./i.test(lower)) return true;
+  if (/sprite|1x1|grey-pixel|blank\./i.test(lower)) return true;
+  if (/\/(?:transparent|placeholder|pixel)\.(?:gif|png|jpg|jpeg|webp)(?:$|[?#])/i.test(lower)) {
+    return true;
+  }
   return false;
 }
 
