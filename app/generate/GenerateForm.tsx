@@ -154,7 +154,12 @@ export function GenerateForm({
       }
       if (!response.ok || !payload.product) {
         const code = payload.error?.code;
-        if (code === "blocked_by_site" || code === "no_title") {
+        if (
+          code === "blocked_by_site" ||
+          code === "no_title" ||
+          code === "fetch_failed" ||
+          code === "timeout"
+        ) {
           setDetailsOpen(true);
           window.setTimeout(() => {
             descriptionRef.current?.focus();
