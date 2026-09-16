@@ -202,7 +202,8 @@ export function parseAmazon(
     image_url =
       html.match(/id="landingImage"[^>]*src="(https:[^"]+)"/i)?.[1] ??
       html.match(/id="imgBlkFront"[^>]*src="(https:[^"]+)"/i)?.[1] ??
-      html.match(/id="main-image"[^>]*src="(https:[^"]+)"/i)?.[1];
+      html.match(/id="main-image"[^>]*src="(https:[^"]+)"/i)?.[1] ??
+      html.match(/id="ebooksImgBlkFront"[^>]*src="(https:[^"]+)"/i)?.[1];
   }
 
   return {
