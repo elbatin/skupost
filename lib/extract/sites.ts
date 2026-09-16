@@ -113,6 +113,46 @@ export function parseEtsyFromHtml(html: string, pageUrl: URL): Partial<ProductDr
   };
 }
 
+export function parseEbayFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
+  if (!/(^|\.)ebay\.(com|co\.uk|de|fr|it|es|ca|com\.au)$/i.test(pageUrl.hostname)) return {};
+  const title =
+    html.match(/id="x-item-title-label"[^>]*>\s*([^<]+)/i)?.[1] ??
+    html.match(/itemprop="name"[^>]*content="([^"]+)"/i)?.[1];
+  const price =
+    html.match(/itemprop="price"[^>]*content="([^"]+)"/i)?.[1] ??
+    html.match(/class="x-price-primary[\s\S]{0,200}class="ux-textspans">([^<]+)/i)?.[1];
+  const money = parseMoney(decodeEntities(price ?? ""));
+  const image = html.match(/itemprop="image"[^>]*src="(https:[^"]+)"/i)?.[1];
+  return {
+    title: title ? decodeEntities(title.replace(/\s+/g, " ").trim()) : undefined,
+    price: money.price,
+    currency: money.currency,
+    image_url: image,
+  };
+}
+
+export function parseItempropFromHtml(html: string): Partial<ProductDraft> {
+  const pick = (prop: string) =>
+    html.match(new RegExp(`itemprop=["']${prop}["'][^>]*content=["']([^"']+)["']`, "i"))?.[1] ??
+    html.match(new RegExp(`content=["']([^"']+)["'][^>]*itemprop=["']${prop}["']`, "i"))?.[1];
+  const name =
+    pick("name") ??
+    html.match(/itemprop=["']name["'][^>]*>\s*([^<]+)/i)?.[1];
+  const description = pick("description");
+  const price = pick("price") ?? pick("lowPrice");
+  const currency = pick("priceCurrency");
+  const brand = pick("brand");
+  const image = pick("image");
+  return {
+    title: name ? decodeEntities(name.replace(/\s+/g, " ").trim()) : undefined,
+    description: description ? decodeEntities(description) : undefined,
+    price: price ? decodeEntities(price) : undefined,
+    currency: currency ? decodeEntities(currency) : undefined,
+    brand: brand ? decodeEntities(brand) : undefined,
+    image_url: image,
+  };
+}
+
 export function parseShopifyFromHtml(html: string): Partial<ProductDraft> {
   const json =
     html.match(

@@ -1,6 +1,6 @@
 import { isIP } from "node:net";
 import { promises as dns } from "node:dns";
-import { ExtractError } from "@/lib/extract/types";
+import { ExtractError } from "./types";
 
 const ALLOWED_PORTS = new Set([80, 443]);
 

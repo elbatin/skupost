@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
-import { parseAmazon, parseShopifyFromHtml } from "../lib/extract/sites.ts";
+import {
+  parseAmazon,
+  parseEbayFromHtml,
+  parseItempropFromHtml,
+  parseShopifyFromHtml,
+} from "../lib/extract/sites.ts";
 import { parseJsonLdFromHtml } from "../lib/extract/json-ld.ts";
 
 function cleanProductTitle(raw) {
@@ -48,5 +53,26 @@ const ld = parseJsonLdFromHtml(`
 assert.equal(ld.title, "Oak Side Table");
 assert.equal(ld.price, "129.00");
 assert.equal(ld.brand, "Hearth Co");
+
+const itempropHtml = `
+<div itemprop="name">Walnut Bowl</div>
+<meta itemprop="price" content="42">
+<meta itemprop="priceCurrency" content="USD">
+<meta itemprop="brand" content="Grove">
+<meta itemprop="image" content="https://cdn.example.com/bowl.jpg">
+<meta itemprop="description" content="Hand-turned walnut.">
+`;
+const item = parseItempropFromHtml(itempropHtml);
+assert.equal(item.title, "Walnut Bowl");
+assert.equal(item.price, "42");
+assert.equal(item.currency, "USD");
+assert.equal(item.brand, "Grove");
+
+const ebay = parseEbayFromHtml(
+  `<span id="x-item-title-label">Vintage lamp</span><meta itemprop="price" content="18.50">`,
+  new URL("https://www.ebay.com/itm/123"),
+);
+assert.equal(ebay.title, "Vintage lamp");
+assert.equal(ebay.price, "18.5");
 
 console.log("extract fixtures ok");

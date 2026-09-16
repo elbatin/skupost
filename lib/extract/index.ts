@@ -1,6 +1,6 @@
-import { fetchHtml } from "@/lib/extract/fetch-html";
-import { cleanProductTitle, parseProductHtml } from "@/lib/extract/parse";
-import { ExtractError, type ProductDraft } from "@/lib/extract/types";
+import { fetchHtml } from "./fetch-html";
+import { cleanProductTitle, parseProductHtml } from "./parse";
+import { ExtractError, type ProductDraft } from "./types";
 
 export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
   const { html, finalUrl } = await fetchHtml(rawUrl);
@@ -33,4 +33,4 @@ export {
   ExtractError,
   type ExtractErrorCode,
   type ProductDraft,
-} from "@/lib/extract/types";
+} from "./types";

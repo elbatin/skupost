@@ -1,6 +1,12 @@
 import { parseJsonLdFromHtml } from "./json-ld";
 import { parseOpenGraphFromHtml } from "./open-graph";
-import { parseAmazon, parseEtsyFromHtml, parseShopifyFromHtml } from "./sites";
+import {
+  parseAmazon,
+  parseEbayFromHtml,
+  parseEtsyFromHtml,
+  parseItempropFromHtml,
+  parseShopifyFromHtml,
+} from "./sites";
 import type { ProductDraft } from "./types";
 
 export function cleanProductTitle(raw: string): string {
@@ -44,8 +50,10 @@ export function parseProductHtml(html: string, pageUrl: URL): Partial<ProductDra
 
   const merged: Partial<ProductDraft> = {};
   fillEmpty(merged, parseEtsyFromHtml(html, pageUrl));
+  fillEmpty(merged, parseEbayFromHtml(html, pageUrl));
   fillEmpty(merged, parseShopifyFromHtml(html));
   fillEmpty(merged, parseJsonLdFromHtml(html));
+  fillEmpty(merged, parseItempropFromHtml(html));
   fillEmpty(merged, parseOpenGraphFromHtml(html, pageUrl));
   if (!merged.title) {
     const titleTag = html.match(/<title[^>]*>([^<]+)/i)?.[1]?.replace(/\s+/g, " ").trim();

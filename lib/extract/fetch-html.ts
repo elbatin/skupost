@@ -1,12 +1,12 @@
 import { lookup as dnsLookup } from "node:dns";
 import { Agent, fetch as undiciFetch } from "undici";
-import { ExtractError } from "@/lib/extract/types";
+import { ExtractError } from "./types";
 import {
   assertPublicHostname,
   isBlockedAddress,
   parsePublicHttpUrl,
   resolvePublicAddresses,
-} from "@/lib/extract/ssrf";
+} from "./ssrf";
 
 const MAX_BYTES = 4_194_304;
 const TIMEOUT_MS = 18_000;
