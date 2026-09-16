@@ -73,6 +73,7 @@ export function isJunkProductTitle(title: string): boolean {
   }
   if (/^department navigation$/i.test(t)) return true;
   if (/hang tight|routing to checkout|just a moment/i.test(t)) return true;
+  if (/^gap$/i.test(t)) return true;
   return false;
 }
 
