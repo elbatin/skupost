@@ -300,6 +300,13 @@ const amazonVisitBrand = parseAmazon(
 );
 assert.equal(amazonVisitBrand.brand, "Apple");
 
+const amazonBrandLabel = parseAmazon(
+  null,
+  `<span id="productTitle">Askı</span><a id="bylineInfo" href="/Orret-Home/b?field-lbr_brands_browse-bin=Orret+Home">Brand: Orret Home</a>`,
+  new URL("https://www.amazon.com/dp/B0D3HLNGT8"),
+);
+assert.equal(amazonBrandLabel.brand, "Orret Home");
+
 const amazonWhole = parseAmazon(
   null,
   `<span id="productTitle">Askı</span><span class="a-price-whole">249</span>`,

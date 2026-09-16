@@ -185,13 +185,13 @@ export function parseAmazon(
 
   const visitBrand = html.match(/Visit the\s+([^<]{2,80}?)\s+Store/i)?.[1];
   const storeHref = html.match(/href="\/stores\/(?!page\b)([^/?"]+)/i)?.[1];
-  const bylineInner = html.match(/id="bylineInfo"[^>]*>\s*([^<]+)/i)?.[1];
+  const bylineLabeled = html.match(/>(?:Brand|Marka):\s*([^<]{2,80})</i)?.[1];
   let brand = visitBrand
     ? decodeEntities(visitBrand.replace(/\s+/g, " ").trim())
     : storeHref
       ? decodeEntities(storeHref.replace(/([a-z])([A-Z])/g, "$1 $2"))
-      : bylineInner
-        ? decodeEntities(bylineInner.replace(/\s+/g, " ").trim())
+      : bylineLabeled
+        ? decodeEntities(bylineLabeled.replace(/\s+/g, " ").trim())
         : "";
   brand = brand
     .replace(/’u ziyaret edin/gi, "")
@@ -204,6 +204,10 @@ export function parseAmazon(
       /id="po-brand"[\s\S]{0,400}class="a-span9[\s\S]{0,200}<span[^>]*>\s*([^<]+)/i,
     )?.[1];
     if (poBrand) brand = decodeEntities(poBrand.replace(/\s+/g, " ").trim());
+  }
+  if (!brand) {
+    const browse = html.match(/field-lbr_brands_browse-bin=([^"&]+)/i)?.[1];
+    if (browse) brand = decodeEntities(decodeURIComponent(browse.replace(/\+/g, " ")).replace(/\s+/g, " ").trim());
   }
 
   let money: { price?: string; currency?: string } = {};

@@ -51,7 +51,7 @@ export default async function GeneratePage({
         <h1 className="font-heading text-h1 font-bold">Generate</h1>
       </div>
       <p className="max-w-measure text-body">
-        Paste a product page — Amazon, Etsy, Shopify, Walmart, or any public listing. We fill the name, description, price, brand, and image. Then generate a week of copy.
+        Paste a product page — Amazon, Shopify, Walmart, or any public listing. We fill the name, description, price, brand, and image. Then generate a week of copy.
       </p>
       <GenerateForm
         initialTone={initialTone}
