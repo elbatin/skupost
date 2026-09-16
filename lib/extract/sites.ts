@@ -222,7 +222,7 @@ export function parseAmazon(
           currencySymbol?: string;
         };
         if (typeof row.priceAmount === "number" && Number.isFinite(row.priceAmount)) {
-          money.price = String(row.priceAmount);
+          money.price = String(Number.parseFloat(String(row.priceAmount)));
         }
         if (typeof row.displayPrice === "string") {
           const fromDisplay = parseMoney(decodeEntities(row.displayPrice));
@@ -239,17 +239,10 @@ export function parseAmazon(
       /* ignore */
     }
   }
-  if (!money.price) {
-    for (const match of html.matchAll(/class="a-offscreen">\s*([^<]+)/gi)) {
-      const next = parseMoney(decodeEntities(match[1]));
-      if (next.price) {
-        money = { ...money, ...next };
-        break;
-      }
-    }
-  }
   const amountMatch = html.match(/"priceAmount"\s*:\s*([0-9]+(?:\.[0-9]+)?)/);
-  if (!money.price && amountMatch) money = { ...money, price: amountMatch[1] };
+  if (!money.price && amountMatch) {
+    money = { ...money, price: String(Number.parseFloat(amountMatch[1])) };
+  }
   if (!money.price) {
     const display = html.match(/"displayPrice"\s*:\s*"([^"]+)"/)?.[1];
     if (display) money = { ...money, ...parseMoney(decodeEntities(display)) };
@@ -260,6 +253,15 @@ export function parseAmazon(
     if (whole) {
       const combined = frac ? `${whole.replace(/[^\d]/g, "")}.${frac.replace(/[^\d]/g, "")}` : whole;
       money = { ...money, ...parseMoney(decodeEntities(combined)) };
+    }
+  }
+  if (!money.price) {
+    for (const match of html.matchAll(/class="a-offscreen">\s*([^<]+)/gi)) {
+      const next = parseMoney(decodeEntities(match[1]));
+      if (next.price) {
+        money = { ...money, ...next };
+        break;
+      }
     }
   }
   if (!money.currency) {

@@ -381,6 +381,13 @@ const amazonSkipOffscreen = parseAmazon(
 assert.equal(amazonSkipOffscreen.price, "24");
 assert.equal(amazonSkipOffscreen.currency, "USD");
 
+const amazonPreferDisplay = parseAmazon(
+  null,
+  `<span id="productTitle">Tote</span><span class="a-offscreen">$999.00</span>"displayPrice":"$19.99" "priceAmount":19.99`,
+  new URL("https://www.amazon.com/dp/B0D3HLNGT8"),
+);
+assert.equal(amazonPreferDisplay.price, "19.99");
+
 const amazonTwisterPrice = parseAmazon(
   null,
   `<span id="productTitle">Askı</span><div class="aok-hidden twister-plus-buying-options-price-data">{"desktop_buybox_group_1":[{"displayPrice":"189,00 TL","priceAmount":189.00,"currencySymbol":"TL"}]}</div>`,

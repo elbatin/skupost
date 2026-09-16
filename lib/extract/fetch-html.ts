@@ -179,6 +179,65 @@ export async function fetchSameOriginJson(
   return response.json();
 }
 
+async function amazonUsZip(origin: URL, jar: CookieJar, signal: AbortSignal): Promise<void> {
+  if (!/^www\.amazon\.com$/i.test(origin.hostname) && !/^amazon\.com$/i.test(origin.hostname)) {
+    return;
+  }
+  const labelUrl = new URL("/gp/glow/get-location-label.html?storeContext=generic&pageType=Detail", origin);
+  parsePublicHttpUrl(labelUrl.toString());
+  await resolvePublicAddresses(labelUrl.hostname);
+  const labelRes = (await undiciFetch(labelUrl, {
+    method: "GET",
+    redirect: "manual",
+    headers: {
+      ...requestHeaders(labelUrl, "browser", jar, origin.href),
+      accept: "application/json, text/javascript, */*; q=0.01",
+      "x-requested-with": "XMLHttpRequest",
+    },
+    signal,
+    dispatcher: agent,
+  })) as unknown as Response;
+  applySetCookie(jar, labelRes);
+  if (!labelRes.ok) {
+    await drain(labelRes);
+    return;
+  }
+  let token: string | undefined;
+  try {
+    const payload = (await labelRes.json()) as { validationToken?: string };
+    token = payload.validationToken;
+  } catch {
+    await drain(labelRes);
+    return;
+  }
+  const changeUrl = new URL("/gp/delivery/ajax/address-change.html", origin);
+  parsePublicHttpUrl(changeUrl.toString());
+  const body = new URLSearchParams({
+    locationType: "LOCATION_INPUT",
+    zipCode: "10001",
+    storeContext: "generic",
+    deviceType: "web",
+    pageType: "Detail",
+    actionSource: "glow",
+  });
+  if (token) body.set("validationToken", token);
+  const changeRes = (await undiciFetch(changeUrl, {
+    method: "POST",
+    redirect: "manual",
+    headers: {
+      ...requestHeaders(changeUrl, "browser", jar, origin.href),
+      accept: "application/json, text/javascript, */*; q=0.01",
+      "content-type": "application/x-www-form-urlencoded;charset=UTF-8",
+      "x-requested-with": "XMLHttpRequest",
+    },
+    body: body.toString(),
+    signal,
+    dispatcher: agent,
+  })) as unknown as Response;
+  applySetCookie(jar, changeRes);
+  await drain(changeRes);
+}
+
 export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUrl: URL }> {
   let current = canonicalizeProductUrl(parsePublicHttpUrl(rawUrl));
   await assertPublicHostname(current.hostname);
@@ -189,6 +248,13 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
   let profileIndex = 0;
   const jar: CookieJar = new Map();
   let amazonHandshakeDone = false;
+  if (amazon && /^(www\.)?amazon\.com$/i.test(current.hostname)) {
+    try {
+      await amazonUsZip(current, jar, AbortSignal.any([deadline, AbortSignal.timeout(5_000)]));
+    } catch {
+      /* keep going with the default session */
+    }
+  }
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     await resolvePublicAddresses(current.hostname);
