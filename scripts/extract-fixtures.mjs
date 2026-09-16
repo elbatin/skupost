@@ -77,6 +77,14 @@ const amazonFacts = parseAmazon(
   new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
 );
 assert.match(amazonFacts.description ?? "", /Adet: 20/);
+
+const amazonTwister = parseAmazon(
+  null,
+  `<span id="productTitle">Askı</span>
+<div id="twister"><label class="a-form-label">Renk</label><span class="selection">Siyah</span></div>`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.match(amazonTwister.description ?? "", /Renk: Siyah/);
 assert.match(amazon.image_url ?? "", /media-amazon/);
 
 const amazonImgFallback = parseAmazon(
