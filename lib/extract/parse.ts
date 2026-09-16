@@ -109,6 +109,8 @@ export function isJunkProductTitle(title: string): boolean {
   if (/innisfree 공식 온라인 쇼핑몰/i.test(t)) return true;
   if (/women leather handbags|ladies handbags/i.test(t)) return true;
   if (/kitchen appliances, vacuums/i.test(t)) return true;
+  if (/mini to the max - dji global/i.test(t)) return true;
+  if (/create today, enrich tomorrow/i.test(t)) return true;
   return false;
 }
 
@@ -141,6 +143,9 @@ function brandFromHostname(hostname: string): string | undefined {
   if (host.includes("theordinary")) return "The Ordinary";
   if (host.includes("lubriderm")) return "Lubriderm";
   if (host.includes("aquaphor")) return "Aquaphor";
+  if (host.includes("fujifilm")) return "Fujifilm";
+  if (host.includes("sony.com")) return "Sony";
+  if (host.includes("dji.com")) return "DJI";
   return undefined;
 }
 
