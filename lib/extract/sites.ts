@@ -56,7 +56,8 @@ export function parseAmazon(
   }
 
   const bulletBlock = html.match(/id="feature-bullets"[\s\S]{0,20000}/i)?.[0] ?? "";
-  const bullets = [...bulletBlock.matchAll(/class="a-list-item">\s*([^<]{8,})/gi)]
+  const bulletBlockBtf = html.match(/id="feature-bullets-btf"[\s\S]{0,20000}/i)?.[0] ?? "";
+  const bullets = [...bulletBlock.matchAll(/class="a-list-item">\s*([^<]{8,})/gi), ...bulletBlockBtf.matchAll(/class="a-list-item">\s*([^<]{8,})/gi)]
     .map((m) => decodeEntities(m[1].replace(/\s+/g, " ").trim()))
     .filter((line) => !/javascript|see more|aşağıdaki/i.test(line));
   const overviewBlock = html.match(/id="productOverview_feature_div"[\s\S]{0,25000}/i)?.[0] ?? "";

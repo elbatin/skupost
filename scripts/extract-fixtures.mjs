@@ -85,6 +85,14 @@ const amazonTwister = parseAmazon(
   new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
 );
 assert.match(amazonTwister.description ?? "", /Renk: Siyah/);
+
+const amazonBtf = parseAmazon(
+  null,
+  `<span id="productTitle">Askı</span>
+<div id="feature-bullets-btf"><span class="a-list-item"> Çelik kanca. </span></div>`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.match(amazonBtf.description ?? "", /Çelik kanca/);
 assert.match(amazon.image_url ?? "", /media-amazon/);
 
 const amazonImgFallback = parseAmazon(
