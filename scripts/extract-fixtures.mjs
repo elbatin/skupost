@@ -42,6 +42,16 @@ assert.equal(amazon.price, "189");
 assert.equal(amazon.currency, "TRY");
 assert.equal(amazon.brand, "Orret Home");
 assert.match(amazon.description ?? "", /İnce Tasarım/);
+
+const amazonOverview = parseAmazon(
+  null,
+  `<span id="productTitle">Askı</span>
+<div id="productOverview_feature_div">
+<td class="a-span3"><span>Renk</span></td><td class="a-span9"><span>Siyah</span></td>
+</div>`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.match(amazonOverview.description ?? "", /Renk: Siyah/);
 assert.match(amazon.image_url ?? "", /media-amazon/);
 
 const amazonImgFallback = parseAmazon(

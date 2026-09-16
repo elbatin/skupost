@@ -54,7 +54,22 @@ export function parseAmazon(
   const bullets = [...bulletBlock.matchAll(/class="a-list-item">\s*([^<]{8,})/gi)]
     .map((m) => decodeEntities(m[1].replace(/\s+/g, " ").trim()))
     .filter((line) => !/javascript|see more|aşağıdaki/i.test(line));
-  const description = [...new Set(bullets)].join(" ").trim() || undefined;
+  const overviewBlock = html.match(/id="productOverview_feature_div"[\s\S]{0,25000}/i)?.[0] ?? "";
+  const overviewRows = [
+    ...overviewBlock.matchAll(
+      /<td[^>]*class="[^"]*a-span3[^"]*"[^>]*>[\s\S]*?<span[^>]*>\s*([^<]+)<\/span>[\s\S]*?<td[^>]*class="[^"]*a-span9[^"]*"[^>]*>[\s\S]*?<span[^>]*>\s*([^<]+)/gi,
+    ),
+  ].map((m) => `${decodeEntities(m[1].replace(/\s+/g, " ").trim())}: ${decodeEntities(m[2].replace(/\s+/g, " ").trim())}`);
+  const detailBlock = html.match(/id="prodDetails"[\s\S]{0,30000}/i)?.[0] ?? "";
+  const detailRows = [
+    ...detailBlock.matchAll(/<th[^>]*>\s*([^<]{2,80})<\/th>\s*<td[^>]*>\s*([^<]{1,120})/gi),
+  ]
+    .map((m) => `${decodeEntities(m[1].replace(/\s+/g, " ").trim())}: ${decodeEntities(m[2].replace(/\s+/g, " ").trim())}`)
+    .filter((row) => !/customer reviews|best sellers rank|date first available/i.test(row));
+  const description =
+    [...new Set([...bullets, ...overviewRows.slice(0, 12), ...detailRows.slice(0, 8)])]
+      .join(" ")
+      .trim() || undefined;
 
   const storeHref = html.match(/href="\/stores\/([^/?"]+)/i);
   const bylineInner = html.match(/id="bylineInfo"[^>]*>\s*([^<]+)/i)?.[1];
