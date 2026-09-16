@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
-import { SubscribeButton } from "@/app/pricing/SubscribeButton";
+import { SubscribeButton, type PricingAction } from "@/app/pricing/SubscribeButton";
+import type { BillingPlan } from "@/lib/billing/entitlement";
 
 function CheckMark() {
   return (
@@ -21,7 +22,25 @@ function CheckMark() {
   );
 }
 
-export function PricingCards() {
+function starterAction(plan: BillingPlan): PricingAction {
+  if (plan === "starter") return "current";
+  if (plan === "pro") return "included";
+  return "subscribe";
+}
+
+function proAction(plan: BillingPlan): PricingAction {
+  if (plan === "pro") return "current";
+  if (plan === "starter") return "upgrade";
+  return "subscribe";
+}
+
+export function PricingCards({
+  currentPlan = "free",
+  signedIn = false,
+}: {
+  currentPlan?: BillingPlan;
+  signedIn?: boolean;
+}) {
   return (
     <div className="flex w-full flex-col gap-space-5">
       <div className="grid w-full items-stretch gap-space-5 sm:grid-cols-2">
@@ -35,7 +54,12 @@ export function PricingCards() {
             <span className="ml-space-1 text-small font-normal">/month</span>
           </p>
           <div className="mt-space-5">
-            <SubscribeButton plan="starter" variant="primary" />
+            <SubscribeButton
+              plan="starter"
+              variant="primary"
+              signedIn={signedIn}
+              action={starterAction(currentPlan)}
+            />
           </div>
           <ul className="mt-space-5 flex flex-col gap-space-3 text-small">
             <li className="flex items-start gap-space-3">
@@ -69,7 +93,12 @@ export function PricingCards() {
             <span className="ml-space-1 text-small font-normal">/month</span>
           </p>
           <div className="mt-space-5">
-            <SubscribeButton plan="pro" variant="secondary" />
+            <SubscribeButton
+              plan="pro"
+              variant="secondary"
+              signedIn={signedIn}
+              action={proAction(currentPlan)}
+            />
           </div>
           <ul className="mt-space-5 flex flex-col gap-space-3 text-small">
             <li className="flex items-start gap-space-3">

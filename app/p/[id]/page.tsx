@@ -4,7 +4,7 @@ import { PublicCopy } from "@/app/p/[id]/PublicCopy";
 import { PageShell } from "@/components/PageShell";
 import { GenerationCards } from "@/lib/generation-cards";
 import { generationOutputSchema } from "@/lib/ai/schema";
-import { getPublicGeneration } from "@/lib/supabase/public-generation";
+import { getOwnGeneration, getPublicGeneration } from "@/lib/supabase/public-generation";
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -17,7 +17,7 @@ export default async function PublicGenerationPage({
   const { id } = await params;
   if (!UUID.test(id)) notFound();
 
-  const row = await getPublicGeneration(id);
+  const row = (await getPublicGeneration(id)) ?? (await getOwnGeneration(id));
   if (!row) notFound();
 
   const parsed = generationOutputSchema.safeParse(row.output);

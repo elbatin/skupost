@@ -2,6 +2,8 @@ export type ProviderId = "grok-4.6" | "sonnet-4-6";
 
 export type BrandTone = "direct" | "playful" | "premium";
 
+export type LimitKind = "free" | "starter" | "pro" | "inactive";
+
 export type GenerateErrorCode =
   | "missing_name"
   | "invalid_tone"
@@ -25,16 +27,17 @@ export const GENERATE_MESSAGES: Record<GenerateErrorCode, string> = {
     "Too many Generate posts attempts from this network. Wait an hour, or enter less frequent runs.",
   not_configured:
     "Posts cannot be written until the shop is connected. Enter details and try again later.",
-  limit_reached: "You have used your 3 free generations. Open Pricing to subscribe.",
-  demo_limit: "You've already tried the demo today. Sign up to keep generating.",
+  limit_reached: "You have used your generations for this plan.",
+  demo_limit: "You've already tried the demo today. Log in to keep generating.",
   demo_unavailable:
-    "The demo cannot run right now. Sign up to generate posts, or try again later.",
+    "The demo cannot run right now. Log in to generate posts, or try again later.",
 };
 
-export const LIMIT_MESSAGES: Record<"free" | "starter" | "inactive", string> = {
-  free: "You have used your 3 free generations. Open Pricing to subscribe.",
+export const LIMIT_MESSAGES: Record<LimitKind, string> = {
+  free: "You have used your 3 free generations. Upgrade to Starter for 30 generations each period.",
   starter:
-    "You have used this month’s 30 generations on Starter. Open Pricing for Pro, or wait until the next period.",
+    "You have used this period’s 30 generations on Starter. Upgrade to Pro for 150, or wait until the next period.",
+  pro: "You have used this period’s 150 generations on Pro. Wait until the next period, or email hello@skupost.com.",
   inactive: "This plan is not active. Open Pricing to subscribe again.",
 };
 

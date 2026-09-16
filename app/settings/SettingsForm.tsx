@@ -2,8 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
+import { LimitUpgradeAction } from "@/components/LimitUpgradeAction";
 import { createClient } from "@/lib/supabase/client";
 import type { BrandTone } from "@/lib/ai/types";
+import { LIMIT_UPGRADE } from "@/lib/billing/limits";
 
 export function SettingsForm({
   email,
@@ -21,6 +23,8 @@ export function SettingsForm({
   const [error, setError] = useState<string | null>(null);
 
   const planLabel = plan === "pro" ? "Pro" : plan === "starter" ? "Starter" : "Free";
+  const upgrade =
+    plan === "pro" ? null : plan === "starter" ? LIMIT_UPGRADE.starter : LIMIT_UPGRADE.free;
 
   async function onSave(event: FormEvent) {
     event.preventDefault();
@@ -88,6 +92,9 @@ export function SettingsForm({
         <h2 className="font-heading text-h2 font-semibold">Subscription</h2>
         <p className="text-small font-semibold">Plan</p>
         <p className="text-body">{planLabel}</p>
+        {upgrade ? <LimitUpgradeAction upgrade={upgrade} /> : (
+          <p className="text-small">Pro is the highest plan. Manage billing on Polar.</p>
+        )}
         <Button
           type="button"
           variant="secondary"

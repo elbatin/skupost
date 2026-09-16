@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { GeneratePostsButton, type GeneratePhase } from "@/components/ui/GeneratePostsButton";
 import { Card } from "@/components/ui/Card";
@@ -8,10 +8,19 @@ import { CopyButton } from "@/components/ui/CopyButton";
 import { CopyToolbar } from "@/components/CopyToolbar";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Input } from "@/components/ui/Input";
-import { GENERATE_MESSAGES, type BrandTone, type GenerateErrorCode } from "@/lib/ai/types";
+import {
+  GENERATE_MESSAGES,
+  LIMIT_MESSAGES,
+  type BrandTone,
+  type GenerateErrorCode,
+  type LimitKind,
+} from "@/lib/ai/types";
+import { LIMIT_UPGRADE, parseLimitKind, type LimitUpgrade } from "@/lib/billing/limits";
+import { LimitUpgradeAction } from "@/components/LimitUpgradeAction";
 import type { GenerationOutput } from "@/lib/ai/schema";
 import { GenerationCards } from "@/lib/generation-cards";
 import { EXTRACT_MESSAGES, type ExtractErrorCode, type ProductDraft } from "@/lib/extract/types";
+import { createClient } from "@/lib/supabase/client";
 
 const emptyDraft: ProductDraft = {
   title: "",
@@ -22,17 +31,52 @@ const emptyDraft: ProductDraft = {
   brand: null,
 };
 
-export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTone }) {
+const TONE_HINT: Record<BrandTone, string> = {
+  direct: "Direct: short, plain lines. Say the benefit, then the ask.",
+  playful: "Playful: a little wit. Keep the product the point.",
+  premium: "Premium: calm, precise. Fewer words, more weight.",
+};
+
+export function GenerateForm({
+  initialTone = "direct",
+  signedIn = false,
+  usage,
+}: {
+  initialTone?: BrandTone;
+  signedIn?: boolean;
+  usage?: ReactNode;
+}) {
   const [link, setLink] = useState("");
   const [draft, setDraft] = useState<ProductDraft>(emptyDraft);
   const [tone, setTone] = useState<BrandTone>(initialTone);
   const [extracting, setExtracting] = useState(false);
   const [phase, setPhase] = useState<GeneratePhase>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [limitKind, setLimitKind] = useState<LimitKind | null>(null);
+  const [upgrade, setUpgrade] = useState<LimitUpgrade | null>(null);
   const [posts, setPosts] = useState<GenerationOutput | null>(null);
   const [generationId, setGenerationId] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [authed, setAuthed] = useState(signedIn);
   const resultsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setAuthed(signedIn);
+  }, [signedIn]);
+
+  useEffect(() => {
+    if (signedIn) return;
+    const supabase = createClient();
+    supabase.auth.getSession().then(({ data }) => {
+      setAuthed(Boolean(data.session?.user));
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthed(Boolean(session?.user));
+    });
+    return () => subscription.unsubscribe();
+  }, [signedIn]);
 
   function setField<K extends keyof ProductDraft>(key: K, value: string) {
     setDraft((current) => ({
@@ -41,10 +85,16 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
     }));
   }
 
+  function clearLimit() {
+    setLimitKind(null);
+    setUpgrade(null);
+  }
+
   async function onFillFromLink(event: FormEvent) {
     event.preventDefault();
     setExtracting(true);
     setError(null);
+    clearLimit();
     try {
       const response = await fetch("/api/extract", {
         method: "POST",
@@ -85,10 +135,12 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
   async function onGeneratePosts() {
     if (!draft.title.trim()) {
       setError(GENERATE_MESSAGES.missing_name);
+      setDetailsOpen(true);
       return;
     }
     setPhase("writing");
     setError(null);
+    clearLimit();
     try {
       const response = await fetch("/api/generate", {
         method: "POST",
@@ -96,16 +148,16 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ product: draft, tone }),
       });
-      if (response.status === 429) {
-        setError(GENERATE_MESSAGES.rate_limited);
-        setPhase("idle");
-        return;
-      }
       const raw = await response.text();
       let payload: {
         posts?: GenerationOutput;
         generationId?: string | null;
-        error?: { code: GenerateErrorCode; message: string };
+        error?: {
+          code: GenerateErrorCode;
+          message: string;
+          kind?: LimitKind;
+          upgrade?: LimitUpgrade | null;
+        };
       } = {};
       if (raw.trim()) {
         try {
@@ -115,6 +167,19 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
           setPhase("idle");
           return;
         }
+      }
+      if (payload.error?.code === "limit_reached") {
+        const kind = parseLimitKind(payload.error.kind) ?? "free";
+        setLimitKind(kind);
+        setUpgrade(payload.error.upgrade ?? LIMIT_UPGRADE[kind]);
+        setError(payload.error.message ?? LIMIT_MESSAGES[kind]);
+        setPhase("idle");
+        return;
+      }
+      if (response.status === 429) {
+        setError(GENERATE_MESSAGES.rate_limited);
+        setPhase("idle");
+        return;
       }
       if (!response.ok || !payload.posts) {
         setError(payload.error?.message ?? GENERATE_MESSAGES.provider_error);
@@ -134,6 +199,10 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
     }
   }
 
+  const filledHint = draft.title.trim()
+    ? `Ready: ${draft.title.trim()}`
+    : "Fill from a link, or enter the product name by hand.";
+
   return (
     <div className="flex min-w-0 flex-col gap-space-6">
       <form onSubmit={onFillFromLink} className="flex w-full flex-col gap-space-4">
@@ -150,7 +219,13 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
         </Button>
       </form>
 
-      {error ? <ErrorState title="Could not finish that step" body={error} /> : null}
+      {error ? (
+        <ErrorState
+          title={limitKind ? "Generation limit reached" : "Could not finish that step"}
+          body={error}
+          action={upgrade ? <LimitUpgradeAction upgrade={upgrade} /> : undefined}
+        />
+      ) : null}
 
       <button
         type="button"
@@ -160,6 +235,7 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
       >
         {detailsOpen ? "Hide details" : "Enter details by hand"}
       </button>
+      <p className="text-small">{filledHint}</p>
 
       {detailsOpen ? (
         <Card>
@@ -224,14 +300,9 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
           <option value="playful">Playful</option>
           <option value="premium">Premium</option>
         </select>
-        <p className="text-small">
-          {tone === "direct"
-            ? "Direct: short, plain lines. Say the benefit, then the ask."
-            : tone === "playful"
-              ? "Playful: a little wit. Keep the product the point."
-              : "Premium: calm, precise. Fewer words, more weight."}
-        </p>
-        <p className="text-small">Default voice is on Settings.</p>
+        <p className="text-small">{TONE_HINT[tone]}</p>
+        <p className="text-small">Default voice is on Settings. This run uses the voice selected here.</p>
+        {usage}
         <GeneratePostsButton
           type="button"
           phase={phase}
@@ -252,9 +323,20 @@ export function GenerateForm({ initialTone = "direct" }: { initialTone?: BrandTo
                 idleLabel="Copy link to share"
                 doneLabel="Copied"
               />
-              <a href={`/login?claim=${generationId}`} className="text-small underline">
-                Log in to claim these posts
-              </a>
+              {authed ? (
+                <>
+                  <a href="/history" className="text-small underline">
+                    View in history
+                  </a>
+                  <p className="text-small">
+                    The share link is private until you mark the run Public in History.
+                  </p>
+                </>
+              ) : (
+                <a href={`/login?claim=${generationId}`} className="text-small underline">
+                  Log in to claim these posts
+                </a>
+              )}
             </>
           ) : null}
         </div>

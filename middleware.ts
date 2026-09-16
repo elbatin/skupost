@@ -25,7 +25,12 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  await supabase.auth.getUser();
+  await Promise.race([
+    supabase.auth.getUser(),
+    new Promise<void>((resolve) => {
+      setTimeout(resolve, 4000);
+    }),
+  ]);
   return response;
 }
 

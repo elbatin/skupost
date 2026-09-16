@@ -49,12 +49,15 @@ export default async function GeneratePage({
     <PageShell>
       <div className="flex flex-col gap-space-3">
         <h1 className="font-heading text-h1 font-bold">Generate</h1>
-        <UsageLine />
       </div>
       <p className="max-w-measure text-body">
-        Paste a product link to fill the details, or enter them by hand.
+        Paste a product link first. Details stay collapsed until we fill them, or until you enter them by hand. Voice stays on this page.
       </p>
-      <GenerateForm initialTone={initialTone} />
+      <GenerateForm
+        initialTone={initialTone}
+        signedIn={Boolean(user)}
+        usage={<UsageLine />}
+      />
     </PageShell>
   );
 }

@@ -9,23 +9,45 @@ import { CopyToolbar } from "@/components/CopyToolbar";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Input } from "@/components/ui/Input";
 import { LabelCard } from "@/components/ui/LabelCard";
-import { GENERATE_MESSAGES, type GenerateErrorCode } from "@/lib/ai/types";
+import {
+  GENERATE_MESSAGES,
+  LIMIT_MESSAGES,
+  type BrandTone,
+  type GenerateErrorCode,
+  type LimitKind,
+} from "@/lib/ai/types";
+import { LIMIT_UPGRADE, parseLimitKind, type LimitUpgrade } from "@/lib/billing/limits";
+import { LimitUpgradeAction } from "@/components/LimitUpgradeAction";
 import type { GenerationOutput } from "@/lib/ai/schema";
 import { CLAIM_STORAGE_KEY } from "@/lib/claim/storage";
 import { EXTRACT_MESSAGES, type ExtractErrorCode, type ProductDraft } from "@/lib/extract/types";
 import { GenerationCards } from "@/lib/generation-cards";
 import { createClient } from "@/lib/supabase/client";
 
-export function HomeDemo({ children }: { children?: ReactNode }) {
-  const [signedIn, setSignedIn] = useState(false);
+export function HomeDemo({
+  children,
+  signedIn: signedInProp = false,
+  tone = "direct",
+}: {
+  children?: ReactNode;
+  signedIn?: boolean;
+  tone?: BrandTone;
+}) {
+  const [signedIn, setSignedIn] = useState(signedInProp);
   const [link, setLink] = useState("");
   const [phase, setPhase] = useState<GeneratePhase>("idle");
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [upgrade, setUpgrade] = useState<LimitUpgrade | null>(null);
   const [posts, setPosts] = useState<GenerationOutput | null>(null);
   const [generationId, setGenerationId] = useState<string | null>(null);
 
   useEffect(() => {
+    setSignedIn(signedInProp);
+  }, [signedInProp]);
+
+  useEffect(() => {
+    if (signedInProp) return;
     const supabase = createClient();
     supabase.auth.getSession().then(({ data }) => {
       setSignedIn(Boolean(data.session?.user));
@@ -36,7 +58,7 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
       setSignedIn(Boolean(session?.user));
     });
     return () => subscription.unsubscribe();
-  }, []);
+  }, [signedInProp]);
 
   async function onGenerate(event: FormEvent) {
     event.preventDefault();
@@ -48,6 +70,7 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
     setPhase("reading");
     setError(null);
     setErrorCode(null);
+    setUpgrade(null);
     setPosts(null);
     setGenerationId(null);
     try {
@@ -90,13 +113,18 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ product: extractPayload.product, tone: "direct" }),
+        body: JSON.stringify({ product: extractPayload.product, tone }),
       });
       const generateRaw = await generateResponse.text();
       let generatePayload: {
         posts?: GenerationOutput;
         generationId?: string | null;
-        error?: { code: GenerateErrorCode; message: string };
+        error?: {
+          code: GenerateErrorCode;
+          message: string;
+          kind?: LimitKind;
+          upgrade?: LimitUpgrade | null;
+        };
       } = {};
       if (generateRaw.trim()) {
         try {
@@ -107,6 +135,14 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
           setPhase("idle");
           return;
         }
+      }
+      if (generatePayload.error?.code === "limit_reached") {
+        const kind = parseLimitKind(generatePayload.error.kind) ?? "free";
+        setUpgrade(generatePayload.error.upgrade ?? LIMIT_UPGRADE[kind]);
+        setError(generatePayload.error.message ?? LIMIT_MESSAGES[kind]);
+        setErrorCode("limit_reached");
+        setPhase("idle");
+        return;
       }
       if (!generateResponse.ok || !generatePayload.posts) {
         setError(generatePayload.error?.message ?? GENERATE_MESSAGES.provider_error);
@@ -131,6 +167,7 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
   }
 
   const showSignupCta = errorCode === "demo_limit" || errorCode === "demo_unavailable";
+  const showLimitCta = errorCode === "limit_reached" && upgrade;
   const firstReel = posts?.reels[0];
   const loginHref = generationId ? `/login?claim=${generationId}` : "/login";
   const lockTeaser = Boolean(posts && firstReel && !signedIn);
@@ -193,9 +230,12 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
           {error ? (
             <div className="w-full text-left">
               <ErrorState
+                title={showLimitCta ? "Generation limit reached" : undefined}
                 body={error}
                 action={
-                  showSignupCta ? (
+                  showLimitCta && upgrade ? (
+                    <LimitUpgradeAction upgrade={upgrade} />
+                  ) : showSignupCta ? (
                     <Link
                       href="/login"
                       className="inline-flex w-fit rounded-md border border-border-subtle px-space-4 py-space-2 text-body font-semibold"
@@ -242,6 +282,11 @@ export function HomeDemo({ children }: { children?: ReactNode }) {
             {generationId ? (
               <Link href={`/p/${generationId}`} className="text-small underline">
                 Open the full page
+              </Link>
+            ) : null}
+            {signedIn && generationId ? (
+              <Link href="/history" className="text-small underline">
+                View in history
               </Link>
             ) : null}
             <Link href="/generate" className="text-small underline">

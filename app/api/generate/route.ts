@@ -13,6 +13,7 @@ import {
   type BrandTone,
   type GenerateErrorCode,
 } from "@/lib/ai/types";
+import { LIMIT_UPGRADE } from "@/lib/billing/limits";
 import type { ProductDraft } from "@/lib/extract/types";
 import { captureRouteError } from "@/lib/sentry";
 
@@ -57,7 +58,14 @@ export async function POST(request: Request) {
   const entitlement = await assertCanGenerate();
   if (!entitlement.ok) {
     return Response.json(
-      { error: { code: "limit_reached", message: LIMIT_MESSAGES[entitlement.kind] } },
+      {
+        error: {
+          code: "limit_reached",
+          message: LIMIT_MESSAGES[entitlement.kind],
+          kind: entitlement.kind,
+          upgrade: LIMIT_UPGRADE[entitlement.kind],
+        },
+      },
       { status: 403 },
     );
   }
@@ -79,12 +87,12 @@ export async function POST(request: Request) {
   const product = asProduct(payload.product);
   if (!product || !product.title.trim()) return jsonError("missing_name");
   const tone = payload.tone;
-  if (tone !== undefined && (typeof tone !== "string" || !TONES.includes(tone as BrandTone))) {
+  if (typeof tone !== "string" || !TONES.includes(tone as BrandTone)) {
     return jsonError("invalid_tone");
   }
 
   try {
-    const resolvedTone = (tone as BrandTone) || "direct";
+    const resolvedTone = tone as BrandTone;
     const posts = await generatePosts(product, resolvedTone);
     const generationId = entitlement.userId
       ? await persistGenerationIfSignedIn({

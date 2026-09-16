@@ -27,6 +27,8 @@ Brand: ${field(product.brand)}`;
 export function stageBSystem(tone: BrandTone): string {
   return `You write social posts for a US shop. English only. Reply with JSON only. No markdown. No extra keys.
 
+Active voice for this run: ${tone.toUpperCase()}. Follow the Tone block below. Do not drift into another voice.
+
 Tone:
 ${TONE_BLOCKS[tone]}
 

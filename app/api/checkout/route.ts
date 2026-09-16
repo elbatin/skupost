@@ -1,5 +1,6 @@
 import { polarClient } from "@/lib/polar/client";
 import { polarEnv, productIdForPlan } from "@/lib/polar/env";
+import { getBillingPlan } from "@/lib/billing/entitlement";
 import { createClient } from "@/lib/supabase/server";
 import { captureRouteError } from "@/lib/sentry";
 import { csrfRejected, sameOriginMutatingRequest } from "@/lib/http/csrf";
@@ -46,6 +47,22 @@ export async function POST(request: Request) {
     return Response.json(
       { error: { code: "invalid_plan", message: "Choose Starter or Pro, then try Subscribe again." } },
       { status: 400 },
+    );
+  }
+
+  const { plan: current } = await getBillingPlan();
+  if (current === plan || (current === "pro" && plan === "starter")) {
+    return Response.json(
+      {
+        error: {
+          code: "already_on_plan",
+          message:
+            current === "pro"
+              ? "You are already on Pro, the highest plan."
+              : "You are already on this plan.",
+        },
+      },
+      { status: 409 },
     );
   }
 

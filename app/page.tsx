@@ -3,7 +3,10 @@ import { HomeDemo } from "@/app/HomeDemo";
 import { Card } from "@/components/ui/Card";
 import { PricingCards } from "@/components/PricingCards";
 import { ShowcasePreview } from "@/components/ShowcasePreview";
+import { getBillingPlan } from "@/lib/billing/entitlement";
 import { HOME_FAQ } from "@/lib/home-faq";
+import { createClient } from "@/lib/supabase/server";
+import type { BrandTone } from "@/lib/ai/types";
 
 const softwareJsonLd = {
   "@context": "https://schema.org",
@@ -47,7 +50,27 @@ const HOW_IT_WORKS = [
   },
 ] as const;
 
-export default function HomePage() {
+export default async function HomePage() {
+  const { signedIn, plan } = await getBillingPlan();
+  let homeTone: BrandTone = "direct";
+  if (signedIn) {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("brand_tone")
+        .eq("id", user.id)
+        .maybeSingle();
+      const tone = profile?.brand_tone;
+      if (tone === "playful" || tone === "premium" || tone === "direct") {
+        homeTone = tone;
+      }
+    }
+  }
+
   return (
     <>
       <main className="mx-auto flex w-full min-w-0 max-w-3xl flex-1 flex-col px-space-6 py-space-8">
@@ -59,7 +82,7 @@ export default function HomePage() {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
         />
-        <HomeDemo>
+        <HomeDemo signedIn={signedIn} tone={homeTone}>
           <section className="mt-space-8 w-full">
             <ShowcasePreview />
           </section>
@@ -94,7 +117,7 @@ export default function HomePage() {
           <h2 id="pricing-heading" className="font-heading text-h2 font-semibold">
             Pricing
           </h2>
-          <PricingCards />
+          <PricingCards currentPlan={plan} signedIn={signedIn} />
         </section>
       </main>
       <section className="w-full bg-ink text-paper">

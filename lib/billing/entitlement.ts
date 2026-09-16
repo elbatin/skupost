@@ -1,7 +1,8 @@
+import type { LimitKind } from "@/lib/ai/types";
 import { polarAdmin } from "@/lib/polar/admin";
 import { createClient } from "@/lib/supabase/server";
 
-export type LimitKind = "free" | "starter" | "inactive";
+export type { LimitKind };
 
 const STARTER_CAP = 30;
 const PRO_CAP = 150;
@@ -77,9 +78,32 @@ export async function assertCanGenerate(): Promise<
 
   const cap = plan === "pro" ? PRO_CAP : STARTER_CAP;
   if ((count ?? 0) >= cap) {
-    return { ok: false, kind: plan === "pro" ? "inactive" : "starter" };
+    return { ok: false, kind: plan === "pro" ? "pro" : "starter" };
   }
   return { ok: true, userId: user.id, plan };
+}
+
+export type BillingPlan = "free" | "starter" | "pro";
+
+export function asBillingPlan(value: string | null | undefined): BillingPlan {
+  if (value === "starter" || value === "pro") return value;
+  return "free";
+}
+
+export async function getBillingPlan(): Promise<{ signedIn: boolean; plan: BillingPlan }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { signedIn: false, plan: "free" };
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("plan")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  return { signedIn: true, plan: asBillingPlan(profile?.plan) };
 }
 
 export type UsageSummary = {

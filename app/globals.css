@@ -35,9 +35,9 @@
   --color-alert: var(--alert);
   --color-border-subtle: var(--border-subtle);
 
-  --font-heading: var(--font-display);
-  --font-sans: var(--font-body);
-  --font-mono: var(--font-ibm-plex-mono);
+  --font-heading: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, monospace;
 
   --text-display: 3.25rem;
   --text-display--line-height: 1.12;
