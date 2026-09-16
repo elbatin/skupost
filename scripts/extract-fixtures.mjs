@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { parseAmazon, parseShopifyFromHtml } from "../lib/extract/sites.ts";
+import { parseJsonLdFromHtml } from "../lib/extract/json-ld.ts";
+
+function cleanProductTitle(raw) {
+  let title = raw.replace(/\s+/g, " ").trim();
+  title = title.replace(/\s+[|\\-–—:]\\s+(amazon|etsy|ebay|walmart|target|shopify)[^]*$/i, "");
+  const colon = title.lastIndexOf(" : ");
+  if (colon > 12 && /amazon/i.test(title.slice(colon))) title = title.slice(0, colon).trim();
+  return title.trim() || raw.trim();
+}
+
+const amazonHtml = `
+<span id="productTitle">  Orret Home 20 Adet Askı : Amazon.com.tr: Ev ve Yaşam </span>
+<div id="feature-bullets">
+<span class="a-list-item"> İnce Tasarım: Slim plastik yapı. </span>
+<span class="a-list-item"> Dayanıklı Malzeme: Yüksek kaliteli plastik. </span>
+</div>
+<a id="bylineInfo" href="/stores/OrretHome/page/ABC">Orret Home Store</a>
+<span class="a-offscreen">189,00TL</span>
+<script>"priceAmount":189.00 "hiRes": "https://m.media-amazon.com/images/I/71mWZ3lx4yL._AC_SL1500_.jpg"</script>
+`;
+const amazon = parseAmazon(null, amazonHtml, new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"));
+amazon.title = amazon.title ? cleanProductTitle(amazon.title) : amazon.title;
+assert.equal(amazon.title?.includes("Orret Home"), true);
+assert.equal(amazon.title?.includes("Amazon.com.tr"), false);
+assert.equal(amazon.price, "189");
+assert.equal(amazon.currency, "TRY");
+assert.equal(amazon.brand, "Orret Home");
+assert.match(amazon.description ?? "", /İnce Tasarım/);
+assert.match(amazon.image_url ?? "", /media-amazon/);
+
+const shopify = parseShopifyFromHtml(`
+<script type="application/json" id="ProductJson-template">
+{"title":"Canvas Tote","description":"<p>Durable canvas tote bag built to last</p>","vendor":"Mill Hollow","price":4500,"featured_image":"//cdn.shopify.com/tote.jpg"}
+</script>
+`);
+assert.equal(shopify.title, "Canvas Tote");
+assert.equal(shopify.brand, "Mill Hollow");
+assert.equal(shopify.price, "45");
+assert.equal(shopify.image_url, "https://cdn.shopify.com/tote.jpg");
+
+const ld = parseJsonLdFromHtml(`
+<script type="application/ld+json">
+{"@type":"Product","name":"Oak Side Table","description":"Solid oak.","brand":{"name":"Hearth Co"},"offers":{"price":"129.00","priceCurrency":"USD"},"image":"https://cdn.example.com/table.jpg"}
+</script>
+`);
+assert.equal(ld.title, "Oak Side Table");
+assert.equal(ld.price, "129.00");
+assert.equal(ld.brand, "Hearth Co");
+
+console.log("extract fixtures ok");

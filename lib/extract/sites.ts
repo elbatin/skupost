@@ -1,14 +1,11 @@
-import type { ProductDraft } from "@/lib/extract/types";
-
-function text(el: Element | null | undefined): string {
-  return el?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-}
+import type { ProductDraft } from "./types";
 
 function decodeEntities(value: string): string {
   return value
     .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    .replace(/&rsquo;/g, "’")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&nbsp;/g, " ");
@@ -24,11 +21,12 @@ function parseMoney(raw: string): { price?: string; currency?: string } {
   else if (/£|gbp\b/i.test(compact)) currency = "GBP";
   const digits = compact.replace(/[^\d,.]/g, "");
   if (!digits) return { currency };
-  const normalized = digits.includes(",") && !digits.includes(".")
-    ? digits.replace(",", ".")
-    : digits.includes(",") && digits.includes(".")
-      ? digits.replace(/\./g, "").replace(",", ".")
-      : digits;
+  const normalized =
+    digits.includes(",") && !digits.includes(".")
+      ? digits.replace(",", ".")
+      : digits.includes(",") && digits.includes(".")
+        ? digits.replace(/\./g, "").replace(",", ".")
+        : digits;
   const amount = Number.parseFloat(normalized);
   if (!Number.isFinite(amount)) return { currency };
   return { price: String(amount), currency };
@@ -66,7 +64,7 @@ export function parseAmazon(
       ? decodeEntities(bylineInner.replace(/\s+/g, " ").trim())
       : "";
   brand = brand
-    .replace(/&rsquo;u ziyaret edin/gi, "")
+    .replace(/’u ziyaret edin/gi, "")
     .replace(/^(visit the|brand:|marka:|marque\s*:|marca:)\s*/i, "")
     .replace(/\s+store$/i, "")
     .trim();
@@ -95,52 +93,56 @@ export function parseAmazon(
   };
 }
 
-export function parseEtsy(document: Document, pageUrl: URL): Partial<ProductDraft> {
+export function parseEtsyFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
   if (!/(^|\.)etsy\.com$/i.test(pageUrl.hostname)) return {};
-  const title =
-    text(document.querySelector("h1[data-buy-box-listing-title], h1")) ||
-    document.querySelector('meta[property="og:title"]')?.getAttribute("content") ||
-    undefined;
+  const title = html
+    .match(/data-buy-box-listing-title[^>]*>\s*([^<]+)/i)?.[1]
+    ?.replace(/\s+/g, " ")
+    .trim();
   const priceText =
-    text(document.querySelector("[data-buy-box-region='price'] p, .wt-text-title-larger")) ||
-    document.querySelector('meta[property="product:price:amount"]')?.getAttribute("content") ||
+    html.match(/product:price:amount["'][^>]*content=["']([^"']+)/i)?.[1] ??
+    html.match(/content=["']([^"']+)["'][^>]*product:price:amount/i)?.[1] ??
     "";
-  const money = parseMoney(priceText);
-  const description =
-    text(document.querySelector("[data-id='description-text'], #wt-content-toggle-product-details-read-more")) ||
-    document.querySelector('meta[property="og:description"]')?.getAttribute("content") ||
-    undefined;
-  const image =
-    document.querySelector('meta[property="og:image"]')?.getAttribute("content") || undefined;
-  const brand = text(document.querySelector("a[href*='/shop/']")) || undefined;
+  const money = parseMoney(decodeEntities(priceText));
+  const shop = html.match(/href="https:\/\/www\.etsy\.com\/shop\/([^"?]+)/i)?.[1];
   return {
-    title,
-    description,
+    title: title ? decodeEntities(title) : undefined,
     price: money.price,
     currency: money.currency,
-    image_url: image,
-    brand,
+    brand: shop ? decodeEntities(shop.replace(/[-_]/g, " ")) : undefined,
   };
 }
 
-export function parseMicrodata(document: Document): Partial<ProductDraft> {
-  const name = document.querySelector('[itemprop="name"]');
-  const desc = document.querySelector('[itemprop="description"]');
-  const price = document.querySelector('[itemprop="price"], [itemprop="lowPrice"]');
-  const currency = document.querySelector('[itemprop="priceCurrency"]');
-  const brand = document.querySelector('[itemprop="brand"]');
-  const image = document.querySelector('[itemprop="image"]');
-  const imageUrl =
-    image?.getAttribute("src") ||
-    image?.getAttribute("content") ||
-    image?.getAttribute("href") ||
-    undefined;
-  return {
-    title: text(name) || undefined,
-    description: text(desc) || undefined,
-    price: price?.getAttribute("content") || text(price) || undefined,
-    currency: currency?.getAttribute("content") || text(currency) || undefined,
-    image_url: imageUrl,
-    brand: text(brand) || brand?.getAttribute("content") || undefined,
-  };
+export function parseShopifyFromHtml(html: string): Partial<ProductDraft> {
+  const json =
+    html.match(
+      /<script[^>]*type=["']application\/json["'][^>]*id=["']ProductJson-[^"']+["'][^>]*>([\s\S]*?)<\/script>/i,
+    ) ?? html.match(/id=["']ProductJson-[^"']+["'][^>]*>(\{[\s\S]*?\})<\/script>/i);
+  if (!json?.[1]) return {};
+  try {
+    const data = JSON.parse(json[1]) as {
+      title?: string;
+      description?: string;
+      vendor?: string;
+      price?: number | string;
+      featured_image?: string;
+    };
+    const priceRaw = data.price;
+    const price =
+      typeof priceRaw === "number"
+        ? String(priceRaw > 999 ? priceRaw / 100 : priceRaw)
+        : typeof priceRaw === "string"
+          ? priceRaw
+          : undefined;
+    const image = data.featured_image;
+    return {
+      title: data.title,
+      description: data.description?.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
+      brand: data.vendor,
+      price,
+      image_url: image?.startsWith("//") ? `https:${image}` : image,
+    };
+  } catch {
+    return {};
+  }
 }
