@@ -6,6 +6,7 @@ import {
   parseEtsyFromHtml,
   parseItempropFromHtml,
   parseShopifyFromHtml,
+  parseWalmartFromHtml,
 } from "./sites";
 import type { ProductDraft } from "./types";
 
@@ -47,6 +48,7 @@ export function parseProductHtml(html: string, pageUrl: URL): Partial<ProductDra
   fillEmpty(merged, parseAmazon(null, html, pageUrl));
   fillEmpty(merged, parseEtsyFromHtml(html, pageUrl));
   fillEmpty(merged, parseEbayFromHtml(html, pageUrl));
+  fillEmpty(merged, parseWalmartFromHtml(html, pageUrl));
   fillEmpty(merged, parseShopifyFromHtml(html));
   fillEmpty(merged, parseJsonLdFromHtml(html));
   fillEmpty(merged, parseItempropFromHtml(html));

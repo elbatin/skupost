@@ -4,6 +4,7 @@ import {
   parseEbayFromHtml,
   parseItempropFromHtml,
   parseShopifyFromHtml,
+  parseWalmartFromHtml,
 } from "../lib/extract/sites.ts";
 import { parseJsonLdFromHtml } from "../lib/extract/json-ld.ts";
 
@@ -86,5 +87,13 @@ const extra = parseJsonLdFromHtml(
 assert.equal(amazonThin.title, "Askı");
 assert.equal(amazonThin.price, undefined);
 assert.equal(extra.price, "99");
+
+const walmart = parseWalmartFromHtml(
+  `<h1 id="main-title">Paper Towels</h1><meta itemprop="price" content="12.97">`,
+  new URL("https://www.walmart.com/ip/123"),
+);
+assert.equal(walmart.title, "Paper Towels");
+assert.equal(walmart.price, "12.97");
+assert.equal(walmart.currency, "USD");
 
 console.log("extract fixtures ok");

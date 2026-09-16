@@ -153,6 +153,21 @@ export function parseItempropFromHtml(html: string): Partial<ProductDraft> {
   };
 }
 
+export function parseWalmartFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
+  if (!/(^|\.)walmart\.com$/i.test(pageUrl.hostname)) return {};
+  const title =
+    html.match(/itemprop="name"[^>]*>\s*([^<]+)/i)?.[1] ??
+    html.match(/id="main-title"[^>]*>\s*([^<]+)/i)?.[1];
+  const price = html.match(/itemprop="price"[^>]*content="([^"]+)"/i)?.[1];
+  const image = html.match(/property="og:image"[^>]*content="([^"]+)"/i)?.[1];
+  return {
+    title: title ? decodeEntities(title.replace(/\s+/g, " ").trim()) : undefined,
+    price: price ? decodeEntities(price) : undefined,
+    currency: "USD",
+    image_url: image,
+  };
+}
+
 export function parseShopifyFromHtml(html: string): Partial<ProductDraft> {
   const json =
     html.match(

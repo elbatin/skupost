@@ -91,6 +91,31 @@ function canonicalizeProductUrl(url: URL): URL {
   return url;
 }
 
+export async function fetchSameOriginJson(
+  pageUrl: URL,
+  pathname: string,
+  signal: AbortSignal,
+): Promise<unknown | null> {
+  const jsonUrl = new URL(pathname, pageUrl.origin);
+  if (jsonUrl.origin !== pageUrl.origin) return null;
+  parsePublicHttpUrl(jsonUrl.toString());
+  await resolvePublicAddresses(jsonUrl.hostname);
+  const response = (await undiciFetch(jsonUrl, {
+    method: "GET",
+    redirect: "manual",
+    headers: {
+      "user-agent": USER_AGENT,
+      accept: "application/json",
+    },
+    signal,
+    dispatcher: agent,
+  })) as unknown as Response;
+  if (!response.ok) return null;
+  const type = mediaType(response.headers.get("content-type"));
+  if (type && type !== "application/json" && !type.includes("json")) return null;
+  return response.json();
+}
+
 export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUrl: URL }> {
   let current = canonicalizeProductUrl(parsePublicHttpUrl(rawUrl));
   await assertPublicHostname(current.hostname);
