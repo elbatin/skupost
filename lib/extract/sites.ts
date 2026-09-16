@@ -195,6 +195,10 @@ export function parseAmazon(
     image_url = large?.[1]?.replace(/\\u002F/g, "/");
   }
   if (!image_url) {
+    const main = html.match(/"mainUrl"\s*:\s*"(https:[^"]+)"/) ?? html.match(/"mainImageUrl"\s*:\s*"(https:[^"]+)"/);
+    image_url = (main?.[1] ?? main?.[2])?.replace(/\\u002F/g, "/");
+  }
+  if (!image_url) {
     image_url = html.match(/id="landingImage"[^>]*src="(https:[^"]+)"/i)?.[1];
   }
 
