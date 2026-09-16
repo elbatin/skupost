@@ -66,6 +66,16 @@ const amazonAplus = parseAmazon(
   new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
 );
 assert.match(amazonAplus.description ?? "", /Kaymaz omuz/);
+
+const amazonFacts = parseAmazon(
+  null,
+  `<span id="productTitle">Askı</span>
+<div id="productFactsDesktop_feature_div">
+<span class="a-color-base">Adet</span><span class="a-color-base">20</span>
+</div>`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.match(amazonFacts.description ?? "", /Adet: 20/);
 assert.match(amazon.image_url ?? "", /media-amazon/);
 
 const amazonImgFallback = parseAmazon(

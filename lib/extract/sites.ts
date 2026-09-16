@@ -66,6 +66,12 @@ export function parseAmazon(
   ]
     .map((m) => `${decodeEntities(m[1].replace(/\s+/g, " ").trim())}: ${decodeEntities(m[2].replace(/\s+/g, " ").trim())}`)
     .filter((row) => !/customer reviews|best sellers rank|date first available/i.test(row));
+  const factsBlock = html.match(/id="productFactsDesktop_feature_div"[\s\S]{0,20000}/i)?.[0] ?? "";
+  const factRows = [
+    ...factsBlock.matchAll(
+      /class="a-color-base">\s*([^<]{2,60})<\/span>[\s\S]{0,200}class="a-color-base">\s*([^<]{1,80})/gi,
+    ),
+  ].map((m) => `${decodeEntities(m[1].replace(/\s+/g, " ").trim())}: ${decodeEntities(m[2].replace(/\s+/g, " ").trim())}`);
   const longHtml =
     html.match(/id="productDescription"[\s\S]{0,20000}/i)?.[0] ??
     html.match(/id="aplus_feature_div"[\s\S]{0,25000}/i)?.[0] ??
@@ -81,7 +87,7 @@ export function parseAmazon(
       .trim(),
   ).slice(0, 1200);
   const description =
-    [...new Set([...bullets, ...overviewRows.slice(0, 12), ...detailRows.slice(0, 8), longText].filter(Boolean))]
+    [...new Set([...bullets, ...overviewRows.slice(0, 12), ...detailRows.slice(0, 8), ...factRows.slice(0, 10), longText].filter(Boolean))]
       .join(" ")
       .trim() || undefined;
 
