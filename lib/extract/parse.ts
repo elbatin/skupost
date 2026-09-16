@@ -40,7 +40,7 @@ function decodeTitleEntities(value: string): string {
 export function cleanProductTitle(raw: string): string {
   let title = decodeTitleEntities(raw).replace(/\s+/g, " ").trim();
   title = title.replace(
-    /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol|uniqlo|newegg|cerave|lubriderm|aquaphor|steelcase)[^]*$/i,
+    /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol|uniqlo|newegg|cerave|lubriderm|aquaphor|steelcase|phones)[^]*$/i,
     "",
   );
   title = title.replace(/\s+:\s+amazon\.com[^]*$/i, "");
@@ -119,6 +119,7 @@ export function isJunkProductTitle(title: string): boolean {
   if (/the destination to explore your beauty/i.test(t)) return true;
   if (/contemporary, mid century & modern sectional/i.test(t)) return true;
   if (/^home$/i.test(t)) return true;
+  if (/fairphone shop/i.test(t)) return true;
   return false;
 }
 
@@ -157,6 +158,9 @@ function brandFromHostname(hostname: string): string | undefined {
   if (host.includes("hermanmiller")) return "Herman Miller";
   if (host.includes("steelcase")) return "Steelcase";
   if (host.includes("autonomous")) return "Autonomous";
+  if (host.includes("oneplus")) return "OnePlus";
+  if (host.includes("nothing.tech")) return "Nothing";
+  if (host.includes("samsung.com")) return "Samsung";
   return undefined;
 }
 
