@@ -38,7 +38,7 @@ const faqJsonLd = {
 const HOW_IT_WORKS = [
   {
     title: "1. Paste a link",
-    body: "Drop a public product page URL. Skupost reads the name, description, price, brand, and image from Amazon, Shopify, Walmart, and other shops.",
+    body: "Drop a public product page URL. Skupost reads the name, description, price, brand, and image from Amazon, Shopify, Walmart, Hepsiburada, and other public listings.",
   },
   {
     title: "2. We generate 13 posts",

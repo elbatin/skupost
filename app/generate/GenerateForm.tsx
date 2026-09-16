@@ -151,6 +151,10 @@ export function GenerateForm({
         }
       }
       if (!response.ok || !payload.product) {
+        const code = payload.error?.code;
+        if (code === "blocked_by_site" || code === "no_title") {
+          setDetailsOpen(true);
+        }
         setError(payload.error?.message ?? EXTRACT_MESSAGES.fetch_failed);
         return;
       }

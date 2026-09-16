@@ -2,7 +2,7 @@ export const HOME_FAQ = [
   {
     question: "How does Skupost generate posts?",
     answer:
-      "You paste a public product page URL. Skupost reads the name, description, price, brand, and image from Amazon, Shopify, Walmart, and other shops, then writes text posts: 3 Reels, 1 carousel (5–7 slides), 5 Stories, 2 captions, and 2 ads.",
+      "You paste a public product page URL. Skupost reads the name, description, price, brand, and image from Amazon, Shopify, Walmart, Hepsiburada, and other public listings, then writes text posts: 3 Reels, 1 carousel (5–7 slides), 5 Stories, 2 captions, and 2 ads. If a shop blocks the read, type the listing in Generate.",
   },
   {
     question: "Does it create images or video?",
@@ -23,5 +23,10 @@ export const HOME_FAQ = [
     question: "What platforms does it write for?",
     answer:
       "Each generation includes Reels, carousel slides, Stories, Instagram and TikTok captions, and ad copy.",
+  },
+  {
+    question: "What if the shop blocks the read?",
+    answer:
+      "Some shops (Etsy, eBay, Target, Trendyol) show a captcha or login wall. Open Generate, type the name and a short description by hand, then write the posts.",
   },
 ] as const;
