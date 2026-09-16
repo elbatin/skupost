@@ -4,6 +4,7 @@ function unescapeImageUrl(url: string | undefined): string | undefined {
   if (!url) return undefined;
   let next = url.replace(/&amp;/g, "&").replace(/\\u002F/g, "/");
   if (next.startsWith("//")) next = `https:${next}`;
+  if (next.startsWith("http://")) next = `https://${next.slice("http://".length)}`;
   return next;
 }
 
