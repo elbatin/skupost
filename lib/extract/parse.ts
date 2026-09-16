@@ -266,6 +266,13 @@ export function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<Pro
       merged.brand = hostBrand ?? merged.brand;
     }
   }
+  if (hostBrand && merged.brand) {
+    const brandNorm = merged.brand.toLowerCase().replace(/[^a-z0-9]+/g, "");
+    const hostNorm = hostBrand.toLowerCase().replace(/[^a-z0-9]+/g, "");
+    if (brandNorm.startsWith(hostNorm) && /beauty|cosmetics$/i.test(merged.brand)) {
+      merged.brand = hostBrand;
+    }
+  }
   if (!merged.brand) merged.brand = hostBrand;
   return merged;
 }
