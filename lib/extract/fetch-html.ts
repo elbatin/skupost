@@ -103,7 +103,7 @@ export function canonicalizeProductUrl(url: URL): URL {
   const host = url.hostname.toLowerCase();
   if (/(^|\.)amazon\./.test(host)) {
     const dp = url.pathname.match(
-      /(?:\/dp\/|\/gp\/product\/|\/gp\/aw\/d\/)([A-Z0-9]{10})/i,
+      /(?:\/dp\/|\/gp\/product\/|\/gp\/aw\/d\/|\/product\/|\/asin\/)([A-Z0-9]{10})/i,
     );
     const asinQuery = url.searchParams.get("asin") ?? url.searchParams.get("ASIN");
     const asin = dp?.[1] ?? (asinQuery && /^[A-Z0-9]{10}$/i.test(asinQuery) ? asinQuery : null);

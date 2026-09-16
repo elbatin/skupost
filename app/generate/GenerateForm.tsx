@@ -347,6 +347,9 @@ export function GenerateForm({
         <p className="text-small">{TONE_HINT[tone]}</p>
         <p className="text-small">Default voice is on Settings. This run uses the voice selected here.</p>
         {usage}
+        {draft.title.trim() ? (
+          <p className="text-small">Looks right? Generate posts writes a week of copy from this product.</p>
+        ) : null}
         <GeneratePostsButton
           type="button"
           phase={phase}
