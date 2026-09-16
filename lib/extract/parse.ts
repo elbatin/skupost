@@ -82,7 +82,7 @@ export function currencyFromHost(hostname: string): string | undefined {
 }
 
 export function isJunkProductTitle(title: string): boolean {
-  const t = title.replace(/\s+/g, " ").trim();
+  const t = decodeTitleEntities(title).replace(/\s+/g, " ").trim();
   if (t.length < 4) return true;
   if (/^amazon(\.[a-z.]+)?\s*[:|]?$/i.test(t)) return true;
   if (/^amazon(\.[a-z.]+)?\s*[:|]/i.test(t)) return true;
@@ -114,6 +114,7 @@ export function isJunkProductTitle(title: string): boolean {
   if (/play has no limits/i.test(t)) return true;
   if (/introducing steam deck/i.test(t)) return true;
   if (/\bon steam$/i.test(t) && t.length < 40) return true;
+  if (/^mango shop$/i.test(t)) return true;
   return false;
 }
 
