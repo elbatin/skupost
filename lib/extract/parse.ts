@@ -6,6 +6,7 @@ import {
   parseEtsyFromHtml,
   parseHepsiburadaFromHtml,
   parseItempropFromHtml,
+  parseNeweggFromHtml,
   parseShopifyFromHtml,
   parseTargetFromHtml,
   parseTrendyolFromHtml,
@@ -17,7 +18,7 @@ import type { ProductDraft } from "./types";
 export function cleanProductTitle(raw: string): string {
   let title = raw.replace(/\s+/g, " ").trim();
   title = title.replace(
-    /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol|uniqlo)[^]*$/i,
+    /\s+[|\-–—:]\s+(amazon|etsy|ebay|walmart|target|shopify|wayfair|ikea|hepsiburada|trendyol|uniqlo|newegg)[^]*$/i,
     "",
   );
   title = title.replace(/\s+:\s+amazon\.com[^]*$/i, "");
@@ -76,7 +77,7 @@ export function isJunkProductTitle(title: string): boolean {
 }
 
 function isMarketplaceBlurb(text: string): boolean {
-  return /en iyi fiyatla|şimdi indirimli fiyatla sipariş|ayağınıza gelsin|buy it now on|shop now at|free shipping on most stuff|even the big stuff|shop .+ at uniqlo|read customer reviews, explore styling ideas/i.test(
+  return /en iyi fiyatla|şimdi indirimli fiyatla sipariş|ayağınıza gelsin|buy it now on|shop now at|free shipping on most stuff|even the big stuff|shop .+ at uniqlo|read customer reviews, explore styling ideas|once you know, you newegg/i.test(
     text,
   );
 }
@@ -157,6 +158,7 @@ export function parseProductHtml(html: string, pageUrl: URL): Partial<ProductDra
   fillEmpty(merged, parseHepsiburadaFromHtml(html, pageUrl));
   fillEmpty(merged, parseTrendyolFromHtml(html, pageUrl));
   fillEmpty(merged, parseWayfairFromHtml(html, pageUrl));
+  fillEmpty(merged, parseNeweggFromHtml(html, pageUrl));
   fillEmpty(merged, parseShopifyFromHtml(html));
   fillEmpty(merged, parseJsonLdFromHtml(html));
   fillEmpty(merged, parseItempropFromHtml(html));

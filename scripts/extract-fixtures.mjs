@@ -10,6 +10,7 @@ import {
   parseTrendyolFromHtml,
   parseWalmartFromHtml,
   parseWayfairFromHtml,
+  parseNeweggFromHtml,
 } from "../lib/extract/sites.ts";
 import { parseJsonLdFromHtml } from "../lib/extract/json-ld.ts";
 import { parseOpenGraphFromHtml } from "../lib/extract/open-graph.ts";
@@ -518,6 +519,25 @@ const wayfair = parseWayfairFromHtml(
 assert.equal(wayfair.brand, "Janosi Design");
 assert.equal(wayfair.price, "2633");
 assert.equal(wayfair.currency, "USD");
+
+const newegg = parseNeweggFromHtml(
+  `<meta property="og:title" content="Used - Very Good: ASRock AB350M Pro4 AM4 Micro ATX AMD Motherboard - Newegg.com">
+<meta property="og:image" content="https://c1.neweggimages.com/ProductImage/board.jpg">
+<div class="price-current_2026"><span class="price-current-label"></span>$<strong>88</strong><sup>.00</sup></div>`,
+  new URL("https://www.newegg.com/p/N82E16813157762"),
+);
+assert.equal(newegg.title, "Used - Very Good: ASRock AB350M Pro4 AM4 Micro ATX AMD Motherboard");
+assert.equal(newegg.price, "88");
+assert.equal(newegg.currency, "USD");
+assert.equal(newegg.brand, "ASRock");
+assert.equal(newegg.image_url, "https://c1.neweggimages.com/ProductImage/board.jpg");
+
+const neweggCss = parseNeweggFromHtml(
+  `<meta property="og:title" content="ASRock Board - Newegg.com">
+<div id="product-overview" class="article"> /* Insert SKU number */ #overview-content {background:#000;} </div>`,
+  new URL("https://www.newegg.com/p/N82E16813157762"),
+);
+assert.equal(neweggCss.description, undefined);
 
 const uniqloOg = parseOpenGraphFromHtml(
   `<meta property="og:title" content="Unisex SUPIMA Cotton T-Shirt | UNIQLO US">

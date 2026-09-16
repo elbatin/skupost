@@ -441,6 +441,48 @@ export function parseTargetFromHtml(html: string, pageUrl: URL): Partial<Product
   };
 }
 
+export function parseNeweggFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
+  if (!/(^|\.)newegg\.com$/i.test(pageUrl.hostname)) return {};
+  const title =
+    html.match(/property=["']og:title["'][^>]*content=["']([^"']+)/i)?.[1] ??
+    html.match(/<title[^>]*>([^<]+)/i)?.[1];
+  const whole = html.match(/class="price-current_2026"[\s\S]{0,200}<strong>\s*([^<]+)/i)?.[1];
+  const frac = html.match(/class="price-current_2026"[\s\S]{0,280}<sup>\s*([^<]+)/i)?.[1];
+  const combined = whole
+    ? `${whole.replace(/[^\d]/g, "")}${frac ? `.${frac.replace(/[^\d]/g, "")}` : ""}`
+    : html.match(/class="price-current[^"]*"[^>]*>\s*\$?\s*<strong>\s*([^<]+)/i)?.[1];
+  const money = combined ? parseMoney(combined) : {};
+  const cleanedTitle = title
+    ? decodeEntities(title.replace(/\s+/g, " ").trim()).replace(/\s+-\s+newegg\.com$/i, "")
+    : "";
+  const brand =
+    html.match(/itemprop=["']brand["'][^>]*content=["']([^"']+)/i)?.[1] ??
+    html.match(/"brand"\s*:\s*"([^"\\]{2,60})"/)?.[1] ??
+    cleanedTitle.replace(/^(used\s*-\s*[^:]+:\s*)/i, "").match(/^([A-Za-z0-9][A-Za-z0-9.+-]{1,30})\s/)?.[1];
+  const image = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1];
+  const descriptionRaw = html
+    .match(/id="product-overview"[\s\S]{0,8000}/i)?.[0]
+    ?.replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 2000);
+  const description =
+    descriptionRaw && !/#overview-content|background:url|Insert SKU/i.test(descriptionRaw)
+      ? descriptionRaw
+      : undefined;
+  return {
+    title: cleanedTitle || undefined,
+    description: description ? decodeEntities(description) : undefined,
+    price: money.price,
+    currency: money.currency ?? (money.price ? "USD" : undefined),
+    image_url: unescapeImageUrl(image),
+    brand: brand ? decodeEntities(brand) : undefined,
+  };
+}
+
 export function parseWalmartFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
   if (!/(^|\.)walmart\.com$/i.test(pageUrl.hostname)) return {};
   const title =
