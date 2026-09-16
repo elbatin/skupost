@@ -44,6 +44,13 @@ assert.equal(amazon.brand, "Orret Home");
 assert.match(amazon.description ?? "", /İnce Tasarım/);
 assert.match(amazon.image_url ?? "", /media-amazon/);
 
+const amazonImgFallback = parseAmazon(
+  null,
+  `<span id="productTitle">Askı</span><img id="landingImage" src="https://m.media-amazon.com/images/I/abc.jpg">`,
+  new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
+);
+assert.equal(amazonImgFallback.image_url, "https://m.media-amazon.com/images/I/abc.jpg");
+
 const shopify = parseShopifyFromHtml(`
 <script type="application/json" id="ProductJson-template">
 {"title":"Canvas Tote","description":"<p>Durable canvas tote bag built to last</p>","vendor":"Mill Hollow","price":4500,"featured_image":"//cdn.shopify.com/tote.jpg"}

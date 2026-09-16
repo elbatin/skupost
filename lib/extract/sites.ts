@@ -81,7 +81,26 @@ export function parseAmazon(
   }
 
   const hiRes = html.match(/"hiRes"\s*:\s*"(https:[^"]+)"/);
-  const image_url = hiRes ? hiRes[1].replace(/\\u002F/g, "/") : undefined;
+  let image_url = hiRes ? hiRes[1].replace(/\\u002F/g, "/") : undefined;
+  if (!image_url) {
+    const oldHi = html.match(/data-old-hires="(https:[^"]+)"/i);
+    image_url = oldHi?.[1];
+  }
+  if (!image_url) {
+    const dyn = html.match(/data-a-dynamic-image="({[^"]+})"/i);
+    if (dyn?.[1]) {
+      try {
+        const map = JSON.parse(dyn[1].replace(/&quot;/g, '"')) as Record<string, unknown>;
+        const first = Object.keys(map)[0];
+        if (first?.startsWith("http")) image_url = first;
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+  if (!image_url) {
+    image_url = html.match(/id="landingImage"[^>]*src="(https:[^"]+)"/i)?.[1];
+  }
 
   return {
     title,

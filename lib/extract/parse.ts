@@ -43,7 +43,12 @@ export function currencyFromHost(hostname: string): string | undefined {
   }
   if (host.endsWith(".uk") || host.includes("co.uk")) return "GBP";
   if (/\.(de|fr|it|es|nl)$/.test(host)) return "EUR";
-  if (host.endsWith(".ca") || host.endsWith(".com.au") || /\.walmart\.com$/i.test(host)) {
+  if (
+    host.endsWith(".ca") ||
+    host.endsWith(".com.au") ||
+    /\.walmart\.com$/i.test(host) ||
+    host.endsWith(".myshopify.com")
+  ) {
     return "USD";
   }
   return undefined;
