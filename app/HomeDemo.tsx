@@ -259,6 +259,7 @@ export function HomeDemo({
                     "name",
                     product.description ? "description" : null,
                     product.price ? "price" : null,
+                    product.currency ? "currency" : null,
                     product.brand ? "brand" : null,
                     product.image_url ? "image" : null,
                   ]

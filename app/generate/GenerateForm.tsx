@@ -285,6 +285,7 @@ export function GenerateForm({
               "name",
               draft.description ? "description" : null,
               draft.price ? "price" : null,
+              draft.currency ? "currency" : null,
               draft.brand ? "brand" : null,
               draft.image_url ? "image" : null,
             ]
