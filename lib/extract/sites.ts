@@ -204,7 +204,8 @@ export function parseAmazon(
       html.match(/id="imgBlkFront"[^>]*src="(https:[^"]+)"/i)?.[1] ??
       html.match(/id="main-image"[^>]*src="(https:[^"]+)"/i)?.[1] ??
       html.match(/id="ebooksImgBlkFront"[^>]*src="(https:[^"]+)"/i)?.[1] ??
-      html.match(/id="ivLargeImage"[^>]*src="(https:[^"]+)"/i)?.[1];
+      html.match(/id="ivLargeImage"[^>]*src="(https:[^"]+)"/i)?.[1] ??
+      html.match(/id="altImages"[\s\S]{0,4000}src="(https:[^"]+media-amazon[^"]+)"/i)?.[1];
   }
 
   return {
