@@ -96,6 +96,7 @@ export function isJunkProductTitle(title: string): boolean {
   if (/l\.l\.bean international/i.test(t)) return true;
   if (/^all underwear$/i.test(t)) return true;
   if (/bras, undies, leggings and more/i.test(t)) return true;
+  if (/stylish water bottles, travel mugs/i.test(t)) return true;
   return false;
 }
 
@@ -115,6 +116,9 @@ function brandFromHostname(hostname: string): string | undefined {
   if (host.includes("gymshark")) return "Gymshark";
   if (host.includes("allbirds")) return "Allbirds";
   if (host.includes("rothys")) return "Rothy's";
+  if (host.includes("miir.com")) return "MiiR";
+  if (host.includes("stanley1913")) return "Stanley";
+  if (host.includes("keepcup")) return "KeepCup";
   return undefined;
 }
 
@@ -177,6 +181,8 @@ export function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<Pro
     if (cut) merged.brand = cut;
     if (/^https?:\/\//i.test(merged.brand)) {
       merged.brand = brandFromHostname(pageUrl.hostname) ?? undefined;
+    } else if (/\.(com|net|org|co)$/i.test(merged.brand)) {
+      merged.brand = merged.brand.replace(/\.(com|net|org|co)$/i, "");
     }
   }
   if (merged.brand && isMarketplaceBrand(merged.brand)) {
