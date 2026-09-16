@@ -546,6 +546,19 @@ export function parseShopifyFromHtml(html: string): Partial<ProductDraft> {
   }
 }
 
+export function parseCeraveFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
+  if (!/(^|\.)cerave\.com$/i.test(pageUrl.hostname)) return {};
+  const priceText = html.match(/class="product-details__price"[^>]*>\s*([^<]+)/i)?.[1];
+  const money = parseMoney(decodeEntities(priceText ?? ""));
+  const image = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1];
+  return {
+    price: money.price,
+    currency: money.currency ?? (money.price ? "USD" : undefined),
+    image_url: unescapeImageUrl(image),
+    brand: "CeraVe",
+  };
+}
+
 export function parseBagguFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
   if (!/(^|\.)baggu\.com$/i.test(pageUrl.hostname)) return {};
   const lines = [

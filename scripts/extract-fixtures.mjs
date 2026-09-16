@@ -13,6 +13,7 @@ import {
   parseNeweggFromHtml,
   parseUniqloFromHtml,
   parseBagguFromHtml,
+  parseCeraveFromHtml,
 } from "../lib/extract/sites.ts";
 import { parseJsonLdFromHtml } from "../lib/extract/json-ld.ts";
 import { parseOpenGraphFromHtml } from "../lib/extract/open-graph.ts";
@@ -573,6 +574,15 @@ const baggu = parseBagguFromHtml(
 assert.match(baggu.description ?? "", /reusable bag/);
 assert.match(baggu.description ?? "", /50lbs/);
 assert.equal(/newsletter/i.test(baggu.description ?? ""), false);
+
+const cerave = parseCeraveFromHtml(
+  `<p class="product-details__price"> $15.99 </p>
+<meta property="og:image" content="/-/media/hfc.jpg">`,
+  new URL("https://www.cerave.com/skincare/cleansers/hydrating-facial-cleanser"),
+);
+assert.equal(cerave.price, "15.99");
+assert.equal(cerave.currency, "USD");
+assert.equal(cerave.brand, "CeraVe");
 
 console.log("extract fixtures ok");
 

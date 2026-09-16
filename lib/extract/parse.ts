@@ -3,6 +3,7 @@ import { parseOpenGraphFromHtml } from "./open-graph";
 import {
   parseAmazon,
   parseBagguFromHtml,
+  parseCeraveFromHtml,
   parseEbayFromHtml,
   parseEtsyFromHtml,
   parseHepsiburadaFromHtml,
@@ -166,8 +167,18 @@ export function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<Pro
   if (merged.price && !merged.currency) {
     merged.currency = currencyFromHost(pageUrl.hostname);
   }
-  if (merged.image_url?.startsWith("http://")) {
-    merged.image_url = `https://${merged.image_url.slice("http://".length)}`;
+  if (merged.image_url) {
+    if (merged.image_url.startsWith("http://")) {
+      merged.image_url = `https://${merged.image_url.slice("http://".length)}`;
+    } else if (merged.image_url.startsWith("//")) {
+      merged.image_url = `https:${merged.image_url}`;
+    } else if (merged.image_url.startsWith("/")) {
+      try {
+        merged.image_url = new URL(merged.image_url, pageUrl.origin).toString();
+      } catch {
+        /* keep as-is */
+      }
+    }
   }
   if (
     merged.image_url &&
@@ -204,6 +215,7 @@ export function parseProductHtml(html: string, pageUrl: URL): Partial<ProductDra
   fillEmpty(merged, parseWayfairFromHtml(html, pageUrl));
   fillEmpty(merged, parseUniqloFromHtml(html, pageUrl));
   fillEmpty(merged, parseBagguFromHtml(html, pageUrl));
+  fillEmpty(merged, parseCeraveFromHtml(html, pageUrl));
   fillEmpty(merged, parseNeweggFromHtml(html, pageUrl));
   fillEmpty(merged, parseShopifyFromHtml(html));
   fillEmpty(merged, parseJsonLdFromHtml(html));
