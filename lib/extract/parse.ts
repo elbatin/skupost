@@ -111,6 +111,9 @@ export function isJunkProductTitle(title: string): boolean {
   if (/kitchen appliances, vacuums/i.test(t)) return true;
   if (/mini to the max - dji global/i.test(t)) return true;
   if (/create today, enrich tomorrow/i.test(t)) return true;
+  if (/play has no limits/i.test(t)) return true;
+  if (/introducing steam deck/i.test(t)) return true;
+  if (/\bon steam$/i.test(t) && t.length < 40) return true;
   return false;
 }
 
