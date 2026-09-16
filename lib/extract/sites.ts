@@ -175,8 +175,8 @@ export function parseAmazon(
   const hiRes = html.match(/"hiRes"\s*:\s*"(https:[^"]+)"/);
   let image_url = hiRes ? hiRes[1].replace(/\\u002F/g, "/") : undefined;
   if (!image_url) {
-    const oldHi = html.match(/data-old-hires="(https:[^"]+)"/i);
-    image_url = oldHi?.[1];
+    const oldHi = html.match(/data-old-hires="(https?:[^"]+)"/i);
+    image_url = oldHi?.[1]?.replace(/&amp;/g, "&");
   }
   if (!image_url) {
     const dyn = html.match(/data-a-dynamic-image="([^"]+)"/i);
