@@ -387,7 +387,9 @@ export function HomeDemo({
                     .filter(Boolean)
                     .join(", ")}
                   .
-                  {!product.price ? " No price on this page — posts will not invent one." : ""}
+                  {product.price
+                    ? " Price is from the listing — posts will not invent a different one."
+                    : " No price on this page — posts will not invent one."}
                 </p>
               </div>
             ) : null}

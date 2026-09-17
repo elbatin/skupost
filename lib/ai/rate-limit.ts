@@ -36,13 +36,12 @@ function firstForwardedHop(value: string | null): string | null {
 }
 
 export function clientIp(request: Request): string {
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
-  const vercelForwarded = request.headers.get("x-vercel-forwarded-for");
-  const fromVercel = firstForwardedHop(vercelForwarded);
-  if (fromVercel) return fromVercel;
+  const vercelForwarded = firstForwardedHop(request.headers.get("x-vercel-forwarded-for"));
+  if (vercelForwarded) return vercelForwarded;
   const forwarded = firstForwardedHop(request.headers.get("x-forwarded-for"));
   if (forwarded) return forwarded;
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
   return "unknown";
 }
 

@@ -423,6 +423,7 @@ export function GenerateForm({
     : "Fill from a link, or enter the product name by hand.";
   const thinInput =
     Boolean(draft.title.trim()) && (draft.description?.trim().length ?? 0) < 80;
+  const skipFill = errorCode === "blocked_by_site";
 
   return (
     <div className="flex min-w-0 flex-col gap-space-6">
@@ -432,12 +433,24 @@ export function GenerateForm({
           variant="url"
           label="Product link"
           value={link}
-          onChange={(event) => setLink(event.target.value)}
+          onChange={(event) => {
+            setLink(event.target.value);
+            if (errorCode === "blocked_by_site") {
+              setError(null);
+              setErrorCode(null);
+            }
+          }}
           placeholder="https://www.amazon.com/dp/…"
           disabled={extracting}
         />
-        <Button type="submit" variant="primary" fullWidth loading={extracting}>
-          {extracting ? "Filling…" : "Fill from link"}
+        <Button
+          type="submit"
+          variant="primary"
+          fullWidth
+          loading={extracting}
+          disabled={extracting || skipFill}
+        >
+          {extracting ? "Filling…" : skipFill ? "Type the listing below" : "Fill from link"}
         </Button>
       </form>
 
@@ -493,6 +506,7 @@ export function GenerateForm({
               {draft.price}
               {draft.currency ? ` ${draft.currency}` : ""}
               {draft.brand ? ` · ${draft.brand}` : ""}
+              {" · from the listing"}
             </p>
           ) : draft.brand ? (
             <p className="text-small">{draft.brand}</p>
