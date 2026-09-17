@@ -17,7 +17,7 @@ export const HOME_FAQ = [
   {
     question: "Can I try it without signing up?",
     answer:
-      "Yes. The landing page runs one unsigned demo per network in 24 hours. Log in to see all 13 posts and keep generating.",
+      "Yes. Paste a public product link on the landing page. Log in to claim posts, keep a history, and use more generations on a plan.",
   },
   {
     question: "What platforms does it write for?",
