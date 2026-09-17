@@ -107,7 +107,7 @@ export default async function HomePage() {
               Full editor
             </Link>
             {" — "}
-            more voice options and hand-entered details.
+            more writing styles and hand-entered details.
           </p>
         </section>
         <section

@@ -32,7 +32,7 @@ export function SettingsForm({
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) {
-        setError("Sign in to save voice.");
+        setError("Sign in to save writing style.");
         return;
       }
       const { error: updateError } = await supabase
@@ -40,12 +40,12 @@ export function SettingsForm({
         .update({ brand_tone: tone })
         .eq("id", user.id);
       if (updateError) {
-        setError("Voice could not be saved. Try Save voice again.");
+        setError("Writing style could not be saved. Try Save again.");
         return;
       }
-      setMessage("Voice saved.");
+      setMessage("Writing style saved.");
     } catch {
-      setError("Voice could not be saved. Try Save voice again.");
+      setError("Writing style could not be saved. Try Save again.");
     } finally {
       setBusy(false);
     }
@@ -68,7 +68,7 @@ export function SettingsForm({
         <h2 className="font-heading text-h2 font-semibold">Preferences</h2>
         <form onSubmit={onSave} className="mt-space-4 flex flex-col gap-space-4">
           <label htmlFor="brand-tone" className="text-small font-semibold">
-            Default voice
+            Default writing style
           </label>
           <select
             id="brand-tone"
@@ -81,7 +81,7 @@ export function SettingsForm({
             <option value="premium">Premium</option>
           </select>
           <Button type="submit" variant="secondary" loading={busy} className="w-full sm:w-fit">
-            Save voice
+            Save style
           </Button>
         </form>
       </section>

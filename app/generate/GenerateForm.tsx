@@ -38,7 +38,7 @@ const emptyDraft: ProductDraft = {
 };
 
 const TONE_HINT: Record<BrandTone, string> = {
-  direct: "Direct: short, plain lines. Say the benefit, then the ask.",
+  direct: "Direct: short, plain lines. Say the benefit, then the ask. Writing style — not spoken audio.",
   playful: "Playful: a little wit. Keep the product the point.",
   premium: "Premium: calm, precise. Fewer words, more weight.",
 };
@@ -597,7 +597,7 @@ export function GenerateForm({
 
       <div ref={voiceRef} className="flex flex-col gap-space-4">
         <label htmlFor="tone" className="text-small font-semibold text-ink">
-          Voice
+          Writing style
         </label>
         <select
           id="tone"
@@ -610,7 +610,10 @@ export function GenerateForm({
           <option value="premium">Premium</option>
         </select>
         <p className="text-small">{TONE_HINT[tone]}</p>
-        <p className="text-small">Default voice is on Settings. This run uses the voice selected here.</p>
+        <p className="text-small">
+          This is how the posts are written — Direct, Playful, or Premium. There is no audio. Default
+          style is on Settings.
+        </p>
         {usage}
         {draft.title.trim() ? (
           <p className="text-small">Looks right? Generate posts writes a week of copy from this product.</p>

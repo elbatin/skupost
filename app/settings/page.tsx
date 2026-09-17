@@ -28,7 +28,7 @@ export default async function SettingsPage() {
     <PageShell>
       <h1 className="font-heading text-h1 font-bold">Settings</h1>
       <p className="max-w-measure text-small">
-        Account, plan, and the default voice used on Generate.
+        Account, plan, and the default writing style used on Generate (not audio).
       </p>
       <SettingsForm
         email={profile?.email ?? user.email ?? ""}

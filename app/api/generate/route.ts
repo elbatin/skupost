@@ -3,7 +3,7 @@ import { allowGenerate, clientIp, generateLimitConfigured } from "@/lib/ai/rate-
 import { csrfRejected, sameOriginMutatingRequest } from "@/lib/http/csrf";
 import { persistGenerationIfSignedIn } from "@/lib/supabase/persist-generation";
 import { persistAnonymousGeneration } from "@/lib/supabase/persist-anonymous-generation";
-import { hashClientIp, ipHasDemoInWindow, recordAnonDemo } from "@/lib/supabase/anon-demos";
+import { hashClientIp, recordAnonDemo } from "@/lib/supabase/anon-demos";
 import { assertCanGenerate, bumpFreeGeneration } from "@/lib/billing/entitlement";
 import {
   GENERATE_MESSAGES,
@@ -71,11 +71,6 @@ export async function POST(request: Request) {
   }
 
   const ipHash = hashClientIp(ip);
-  if (!entitlement.userId) {
-    const used = await ipHasDemoInWindow(ipHash);
-    if (used === null) return jsonError("demo_unavailable");
-    if (used) return jsonError("demo_limit");
-  }
 
   let body: unknown;
   try {

@@ -24,7 +24,7 @@ export const GENERATE_MESSAGES: Record<GenerateErrorCode, string> = {
   timeout:
     "Writing posts took too long. Try Generate posts again, or shorten the product description.",
   rate_limited:
-    "Too many Generate posts attempts from this network. Wait an hour, or enter less frequent runs.",
+    "Too many Generate posts attempts from this network. Wait a bit, then try again.",
   not_configured:
     "Posts cannot be written until the shop is connected. Enter details and try again later.",
   limit_reached: "You have used your generations for this plan.",

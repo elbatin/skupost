@@ -16,7 +16,7 @@ function redis(): Redis {
 function generateLimiter(): Ratelimit {
   return new Ratelimit({
     redis: redis(),
-    limiter: Ratelimit.slidingWindow(5, "1 h"),
+    limiter: Ratelimit.slidingWindow(30, "1 h"),
     prefix: "skupost:generate",
   });
 }
@@ -24,7 +24,7 @@ function generateLimiter(): Ratelimit {
 function extractLimiter(): Ratelimit {
   return new Ratelimit({
     redis: redis(),
-    limiter: Ratelimit.slidingWindow(40, "1 h"),
+    limiter: Ratelimit.slidingWindow(120, "1 h"),
     prefix: "skupost:extract",
   });
 }

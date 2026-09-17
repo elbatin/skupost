@@ -8,8 +8,8 @@ import type { ProductDraft } from "@/lib/extract/types";
 const RUN_TIMEOUT_MS = 150_000;
 const STAGE_A_MAX = 600;
 const STAGE_B_MAX = 4500;
-const STAGE_A_ATTEMPT_MS = 20_000;
-const STAGE_B_ATTEMPT_MS = 55_000;
+const STAGE_A_ATTEMPT_MS = 30_000;
+const STAGE_B_ATTEMPT_MS = 90_000;
 
 function parseJson(text: string): unknown {
   const trimmed = text.trim();
