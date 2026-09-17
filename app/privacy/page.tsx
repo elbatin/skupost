@@ -4,7 +4,7 @@ export default function PrivacyPage() {
   return (
     <PageShell>
       <h1 className="font-heading text-h1 font-bold">Privacy</h1>
-      <p className="max-w-measure text-small">Last updated: 5 September 2026</p>
+      <p className="max-w-measure text-small">Last updated: 17 September 2026</p>
 
       <section className="flex max-w-measure flex-col gap-space-3">
         <h2 className="font-heading text-h2 font-semibold">What we collect</h2>
@@ -19,9 +19,9 @@ export default function PrivacyPage() {
       <section className="flex max-w-measure flex-col gap-space-3">
         <h2 className="font-heading text-h2 font-semibold">Unsigned demo</h2>
         <p className="text-body">
-          For the landing-page demo we store a hash of your IP address, not the
-          IP itself, for 24 hours so we can apply the one-demo limit. After
-          that window the hash is unused for the limit check.
+          Unsigned Generate runs may store a hash of your network address so we
+          can apply hourly abuse limits. We do not use that hash as a once-per-day
+          demo lock.
         </p>
       </section>
 
