@@ -14,7 +14,6 @@ import {
   GENERATE_MESSAGES,
   LIMIT_MESSAGES,
   type BrandTone,
-  type GenerateErrorCode,
   type LimitKind,
 } from "@/lib/ai/types";
 import { LIMIT_UPGRADE, parseLimitKind, type LimitUpgrade } from "@/lib/billing/limits";
@@ -23,7 +22,7 @@ import type { GenerationOutput } from "@/lib/ai/schema";
 import { GenerationCards } from "@/lib/generation-cards";
 import { amazonProductUrl } from "@/lib/extract/amazon-url";
 import { currencyFromHost } from "@/lib/extract/currency";
-import { EXTRACT_MESSAGES, type ExtractErrorCode, type ProductDraft } from "@/lib/extract/types";
+import { EXTRACT_MESSAGES, type ProductDraft } from "@/lib/extract/types";
 import { isOpenHandEntryReason } from "@/lib/extract/hand-entry";
 import { DRAFT_STORAGE_KEY, DRAFT_URL_STORAGE_KEY } from "@/lib/claim/storage";
 import { createClient } from "@/lib/supabase/client";
@@ -239,7 +238,7 @@ export function GenerateForm({
       const raw = await response.text();
       let payload: {
         product?: ProductDraft;
-        error?: { code: ExtractErrorCode; message: string };
+        error?: { code: string; message: string };
       } = {};
       if (raw.trim()) {
         try {
@@ -254,8 +253,8 @@ export function GenerateForm({
       }
       if (!response.ok || !payload.product) {
         persistDraft(emptyDraft, extractUrl);
-        const rawCode = payload.error?.code;
-        const code = rawCode === "csrf" ? "fetch_failed" : (rawCode ?? "fetch_failed");
+        const rawCode = String(payload.error?.code ?? "");
+        const code = rawCode === "csrf" ? "fetch_failed" : (payload.error?.code ?? "fetch_failed");
         openHandEntry("title");
         setError(
           rawCode === "csrf"
@@ -344,7 +343,7 @@ export function GenerateForm({
         posts?: GenerationOutput;
         generationId?: string | null;
         error?: {
-          code: GenerateErrorCode;
+          code: string;
           message: string;
           kind?: LimitKind;
           upgrade?: LimitUpgrade | null;
@@ -373,7 +372,12 @@ export function GenerateForm({
       }
       if (payload.error?.code === "demo_limit" || payload.error?.code === "demo_unavailable") {
         persistDraft(product);
-        setError(payload.error.message ?? GENERATE_MESSAGES[payload.error.code]);
+        setError(
+          payload.error.message ??
+            (payload.error.code === "demo_limit"
+              ? GENERATE_MESSAGES.demo_limit
+              : GENERATE_MESSAGES.demo_unavailable),
+        );
         setErrorCode(payload.error.code);
         setPhase("idle");
         return;
@@ -387,9 +391,10 @@ export function GenerateForm({
       }
       if (!response.ok || !payload.posts) {
         persistDraft(product);
-        const code = payload.error?.code === "csrf" ? "provider_error" : payload.error?.code;
+        const rawCode = String(payload.error?.code ?? "");
+        const code = rawCode === "csrf" ? "provider_error" : payload.error?.code;
         setError(
-          payload.error?.code === "csrf"
+          rawCode === "csrf"
             ? GENERATE_MESSAGES.provider_error
             : payload.error?.message ??
               (code === "timeout" ? GENERATE_MESSAGES.timeout : GENERATE_MESSAGES.provider_error),

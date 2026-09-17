@@ -3,7 +3,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import "./globals.css";
 
-const siteUrl = "https://skupost.vercel.app";
+const siteUrl = "https://skupost.com";
 
 const display = { variable: "--font-display" };
 const body = { variable: "--font-body" };

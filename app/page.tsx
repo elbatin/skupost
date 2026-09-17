@@ -13,7 +13,7 @@ const softwareJsonLd = {
   "@type": "SoftwareApplication",
   name: "Skupost",
   description: "Paste a product link. Get a week of social posts.",
-  url: "https://skupost.vercel.app",
+  url: "https://skupost.com",
   applicationCategory: "BusinessApplication",
   offers: {
     "@type": "Offer",

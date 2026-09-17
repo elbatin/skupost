@@ -13,7 +13,6 @@ import {
   GENERATE_MESSAGES,
   LIMIT_MESSAGES,
   type BrandTone,
-  type GenerateErrorCode,
   type LimitKind,
 } from "@/lib/ai/types";
 import { LIMIT_UPGRADE, parseLimitKind, type LimitUpgrade } from "@/lib/billing/limits";
@@ -21,7 +20,7 @@ import { LimitUpgradeAction } from "@/components/LimitUpgradeAction";
 import type { GenerationOutput } from "@/lib/ai/schema";
 import { CLAIM_STORAGE_KEY, DRAFT_STORAGE_KEY, DRAFT_URL_STORAGE_KEY } from "@/lib/claim/storage";
 import { amazonProductUrl } from "@/lib/extract/amazon-url";
-import { EXTRACT_MESSAGES, type ExtractErrorCode, type ProductDraft } from "@/lib/extract/types";
+import { EXTRACT_MESSAGES, type ProductDraft } from "@/lib/extract/types";
 import { isOpenHandEntryReason } from "@/lib/extract/hand-entry";
 import { GenerationCards } from "@/lib/generation-cards";
 import { createClient } from "@/lib/supabase/client";
@@ -124,7 +123,7 @@ export function HomeDemo({
       const extractRaw = await extractResponse.text();
       let extractPayload: {
         product?: ProductDraft;
-        error?: { code: ExtractErrorCode; message: string };
+        error?: { code: string; message: string };
       } = {};
       if (extractRaw.trim()) {
         try {
@@ -139,8 +138,8 @@ export function HomeDemo({
       }
       if (!extractResponse.ok || !extractPayload.product) {
         keepUrlOnly();
-        const rawCode = extractPayload.error?.code;
-        const code = rawCode === "csrf" ? "fetch_failed" : (rawCode ?? "fetch_failed");
+        const rawCode = String(extractPayload.error?.code ?? "");
+        const code = rawCode === "csrf" ? "fetch_failed" : (extractPayload.error?.code ?? "fetch_failed");
         setError(
           rawCode === "csrf"
             ? EXTRACT_MESSAGES.fetch_failed
@@ -186,7 +185,7 @@ export function HomeDemo({
         posts?: GenerationOutput;
         generationId?: string | null;
         error?: {
-          code: GenerateErrorCode;
+          code: string;
           message: string;
           kind?: LimitKind;
           upgrade?: LimitUpgrade | null;
@@ -214,12 +213,17 @@ export function HomeDemo({
       }
       if (generatePayload.error?.code === "demo_limit" || generatePayload.error?.code === "demo_unavailable") {
         keepDraft();
-        setError(generatePayload.error.message ?? GENERATE_MESSAGES[generatePayload.error.code]);
+        setError(
+          generatePayload.error.message ??
+            (generatePayload.error.code === "demo_limit"
+              ? GENERATE_MESSAGES.demo_limit
+              : GENERATE_MESSAGES.demo_unavailable),
+        );
         setErrorCode(generatePayload.error.code);
         setPhase("idle");
         return;
       }
-      if (generatePayload.error?.code === "csrf") {
+      if (String(generatePayload.error?.code ?? "") === "csrf") {
         keepDraft();
         setError(GENERATE_MESSAGES.provider_error);
         setErrorCode("provider_error");
@@ -228,12 +232,10 @@ export function HomeDemo({
       }
       if (!generateResponse.ok || !generatePayload.posts) {
         keepDraft();
-        const code =
-          generatePayload.error?.code === "csrf"
-            ? "provider_error"
-            : (generatePayload.error?.code ?? "provider_error");
+        const rawCode = String(generatePayload.error?.code ?? "");
+        const code = rawCode === "csrf" ? "provider_error" : (generatePayload.error?.code ?? "provider_error");
         setError(
-          generatePayload.error?.code === "csrf"
+          rawCode === "csrf"
             ? GENERATE_MESSAGES.provider_error
             : (generatePayload.error?.message ?? GENERATE_MESSAGES.provider_error),
         );
