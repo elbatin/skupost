@@ -1,14 +1,19 @@
+import { currencyFromHost, formatShopPrice } from "./currency";
 import { parseJsonLdFromHtml } from "./json-ld";
 import { parseOpenGraphFromHtml } from "./open-graph";
 import {
   parseAmazon,
+  parseAppleFromHtml,
   parseBagguFromHtml,
+  parseBestBuyFromHtml,
   parseCeraveFromHtml,
   parseEbayFromHtml,
   parseEtsyFromHtml,
   parseHepsiburadaFromHtml,
   parseItempropFromHtml,
+  parseIkeaFromHtml,
   parseNeweggFromHtml,
+  parseNikeFromHtml,
   parseShopifyFromHtml,
   parseTargetFromHtml,
   parseTrendyolFromHtml,
@@ -48,6 +53,7 @@ export function cleanProductTitle(raw: string): string {
   if (colon > 12 && /amazon/i.test(title.slice(colon))) {
     title = title.slice(0, colon).trim();
   }
+  title = title.replace(/(\d)\s+"$/g, "$1\"");
   return title.trim() || raw.trim();
 }
 
@@ -67,23 +73,15 @@ function fillEmpty(target: Partial<ProductDraft>, source: Partial<ProductDraft>)
   }
 }
 
-export function currencyFromHost(hostname: string): string | undefined {
-  const host = hostname.toLowerCase();
-  if (host.endsWith(".tr") || host.includes("trendyol") || host.includes("hepsiburada")) {
-    return "TRY";
-  }
-  if (host.endsWith(".uk") || host.includes("co.uk")) return "GBP";
-  if (host.endsWith(".au") || host.includes("com.au")) return "AUD";
-  if (/\.(de|fr|it|es|nl)$/.test(host)) return "EUR";
-  if (host.endsWith(".ca") || /\.walmart\.com$/i.test(host) || host.endsWith(".myshopify.com")) {
-    return "USD";
-  }
-  return undefined;
-}
+export { currencyFromHost } from "./currency";
 
 export function isJunkProductTitle(title: string): boolean {
   const t = decodeTitleEntities(title).replace(/\s+/g, " ").trim();
   if (t.length < 4) return true;
+  if (/^(undefined|null|nan)$/i.test(t)) return true;
+  if (/access to this page has been denied/i.test(t)) return true;
+  if (/computer parts, laptops, electronics/i.test(t)) return true;
+  if (/buy undefined|read reviews and buy/i.test(t)) return true;
   if (/^amazon(\.[a-z.]+)?\s*[:|]?$/i.test(t)) return true;
   if (/^amazon(\.[a-z.]+)?\s*[:|]/i.test(t)) return true;
   if (/^(etsy|ebay|walmart|target|trendyol|hepsiburada)\s*[:|]/i.test(t)) return true;
@@ -119,13 +117,17 @@ export function isJunkProductTitle(title: string): boolean {
   if (/the destination to explore your beauty/i.test(t)) return true;
   if (/contemporary, mid century & modern sectional/i.test(t)) return true;
   if (/^home$/i.test(t)) return true;
+  if (/^products$/i.test(t)) return true;
+  if (/ve fiyatlar/i.test(t)) return true;
+  if (/elbiseler 20\d{2}/i.test(t)) return true;
   if (/fairphone shop/i.test(t)) return true;
   if (/deloitte ai pc|saniyelik video/i.test(t)) return true;
+  if (/addtocol?cart sticky|3grid addtocart/i.test(t)) return true;
   return false;
 }
 
 function isMarketplaceBlurb(text: string): boolean {
-  return /en iyi fiyatla|şimdi indirimli fiyatla sipariş|ayağınıza gelsin|buy it now on|shop now at|free shipping on most stuff|even the big stuff|shop .+ at uniqlo|read customer reviews, explore styling ideas|once you know, you newegg/i.test(
+  return /en iyi fiyatla|şimdi indirimli fiyatla sipariş|ayağınıza gelsin|buy it now on|shop now at|free shipping on most stuff|even the big stuff|shop .+ at uniqlo|read customer reviews, explore styling ideas|once you know, you newegg|when you trade in an iphone|0% financing available|read reviews and buy|contactless same day delivery/i.test(
     text,
   );
 }
@@ -190,6 +192,8 @@ function isMarketplaceBrand(brand: string): boolean {
   );
 }
 
+export { isLostProductPage } from "./lost-page";
+
 export function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<ProductDraft> {
   if (merged.title) merged.title = cleanProductTitle(merged.title);
   if (merged.title && isJunkProductTitle(merged.title)) {
@@ -198,10 +202,17 @@ export function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<Pro
   if (merged.description) {
     merged.description = merged.description
       .replace(/([A-Z]{4,})([A-Z][a-z])/g, "$1 $2")
+      .replace(/(\d)\s+"/g, "$1\"")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 4000);
-    if (isMarketplaceBlurb(merged.description)) merged.description = undefined;
+    if (merged.title) {
+      const t = merged.title.replace(/\s+/g, " ").trim();
+      if (t && merged.description.toLowerCase().startsWith(t.toLowerCase())) {
+        merged.description = merged.description.slice(t.length).replace(/^[\s.]+/, "").trim();
+      }
+    }
+    if (!merged.description || isMarketplaceBlurb(merged.description)) merged.description = undefined;
   }
   if (merged.price) {
     const compact = merged.price.replace(/[^\d,.]/g, "");
@@ -213,7 +224,7 @@ export function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<Pro
             ? compact.replace(/\./g, "").replace(",", ".")
             : compact;
       const amount = Number.parseFloat(normalized);
-      if (Number.isFinite(amount) && amount > 0) merged.price = String(amount);
+      if (Number.isFinite(amount) && amount > 0) merged.price = formatShopPrice(amount);
       else merged.price = undefined;
     }
   }
@@ -280,14 +291,18 @@ export function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<Pro
 export function parseProductHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
   const merged: Partial<ProductDraft> = {};
   fillEmpty(merged, parseAmazon(null, html, pageUrl));
+  fillEmpty(merged, parseIkeaFromHtml(html, pageUrl));
   fillEmpty(merged, parseEtsyFromHtml(html, pageUrl));
   fillEmpty(merged, parseEbayFromHtml(html, pageUrl));
   fillEmpty(merged, parseWalmartFromHtml(html, pageUrl));
   fillEmpty(merged, parseTargetFromHtml(html, pageUrl));
+  fillEmpty(merged, parseBestBuyFromHtml(html, pageUrl));
   fillEmpty(merged, parseHepsiburadaFromHtml(html, pageUrl));
   fillEmpty(merged, parseTrendyolFromHtml(html, pageUrl));
   fillEmpty(merged, parseWayfairFromHtml(html, pageUrl));
   fillEmpty(merged, parseUniqloFromHtml(html, pageUrl));
+  fillEmpty(merged, parseNikeFromHtml(html, pageUrl));
+  fillEmpty(merged, parseAppleFromHtml(html, pageUrl));
   fillEmpty(merged, parseBagguFromHtml(html, pageUrl));
   fillEmpty(merged, parseCeraveFromHtml(html, pageUrl));
   fillEmpty(merged, parseNeweggFromHtml(html, pageUrl));

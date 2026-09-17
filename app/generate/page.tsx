@@ -5,13 +5,29 @@ import { UsageLine } from "@/components/UsageLine";
 import { createClient } from "@/lib/supabase/server";
 import { getUserOrNull } from "@/lib/supabase/get-user";
 import type { BrandTone } from "@/lib/ai/types";
+import { OPEN_HAND_ENTRY_REASONS } from "@/lib/extract/hand-entry";
+
+function publicProductUrl(raw: string | undefined): string {
+  if (!raw) return "";
+  try {
+    const url = new URL(raw.trim());
+    if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+    if (url.username || url.password) return "";
+    if (url.href.length > 2000) return "";
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
+const HAND_REASONS = new Set<string>([...OPEN_HAND_ENTRY_REASONS, "thin_listing", "hand_entry"]);
 
 export default async function GeneratePage({
   searchParams,
 }: {
-  searchParams: Promise<{ paid?: string }>;
+  searchParams: Promise<{ paid?: string; url?: string; reason?: string }>;
 }) {
-  const { paid } = await searchParams;
+  const { paid, url, reason } = await searchParams;
   const user = await getUserOrNull();
   const supabase = await createClient();
 
@@ -51,12 +67,14 @@ export default async function GeneratePage({
         <h1 className="font-heading text-h1 font-bold">Generate</h1>
       </div>
       <p className="max-w-measure text-body">
-        Paste a product page — Amazon, Shopify, Walmart, IKEA, Nike, Hepsiburada, and other public listings. We fill the name, description, price, brand, and image. If a shop blocks the read, type the listing below.
+        Paste a product page — Amazon, Shopify, IKEA, Nike, Uniqlo, Hepsiburada, and other public listings. We fill the name, description, price, brand, and image. If a shop blocks the read (Etsy, Target, Wayfair, Adidas, Sephora, H&M), type the listing below.
       </p>
       <GenerateForm
         initialTone={initialTone}
         signedIn={Boolean(user)}
         usage={<UsageLine />}
+        initialUrl={publicProductUrl(url)}
+        initialReason={reason && HAND_REASONS.has(reason) ? reason : ""}
       />
     </PageShell>
   );

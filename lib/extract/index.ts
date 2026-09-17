@@ -1,5 +1,9 @@
 import { fetchHtml, fetchSameOriginJson } from "./fetch-html";
+import { isHtmlBotWall } from "./bot-wall";
+import { isHandEntryHost } from "./hand-entry";
+import { formatShopPrice, pickUniqloAmount } from "./currency";
 import { cleanProductTitle, currencyFromHost, finish, isJunkProductTitle, parseProductHtml } from "./parse";
+import { isLostProductPage } from "./lost-page";
 import { ExtractError, type ProductDraft } from "./types";
 
 function asDraft(parsed: Partial<ProductDraft>): ProductDraft | null {
@@ -41,30 +45,107 @@ async function shopifyJsonFill(
     const product = payload?.product;
     if (!product) return current;
     const image = product.images?.[0]?.src;
+    const rawPrice = product.variants?.[0]?.price;
+    const parsedPrice = rawPrice != null ? Number.parseFloat(String(rawPrice)) : Number.NaN;
     return {
       title: current.title || product.title,
       description:
         current.description ||
         product.body_html?.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
       brand: current.brand || product.vendor,
-      price: current.price || product.variants?.[0]?.price,
+      price: current.price || formatShopPrice(parsedPrice),
       image_url: current.image_url || (image?.startsWith("//") ? `https:${image}` : image),
-      currency: current.currency || currencyFromHost(pageUrl.hostname),
+      currency: current.currency || (Number.isFinite(parsedPrice) ? currencyFromHost(pageUrl.hostname) : undefined),
     };
   } catch {
     return current;
   }
 }
 
+async function uniqloJsonFill(
+  pageUrl: URL,
+  current: Partial<ProductDraft>,
+): Promise<Partial<ProductDraft>> {
+  if (!/(^|\.)uniqlo\.com$/i.test(pageUrl.hostname)) return current;
+  if (current.title && current.price && current.description && current.image_url) return current;
+  const loc = pageUrl.pathname.match(/^\/([a-z]{2})\/([a-z]{2})\//i);
+  const productId = pageUrl.pathname.match(/\/products\/(E\d+-\d+)/i)?.[1];
+  if (!loc || !productId) return current;
+  const group = pageUrl.pathname.match(/\/products\/E\d+-\d+\/(\d{2})(?:\/|$)/i)?.[1] ?? "00";
+  try {
+    const payload = (await fetchSameOriginJson(
+      pageUrl,
+      `/${loc[1]}/api/commerce/v5/${loc[2]}/products/${productId}/price-groups/${group}/details?imageRatio=3x4`,
+      AbortSignal.timeout(8000),
+    )) as {
+      result?: {
+        name?: string;
+        shortDescription?: string;
+        longDescription?: string;
+        composition?: string;
+        prices?: {
+          base?: { value?: number; currency?: { code?: string } };
+          promo?: { value?: number } | null;
+        };
+      };
+    } | null;
+    const result = payload?.result;
+    if (!result) return current;
+    const amount = pickUniqloAmount(result.prices?.promo?.value, result.prices?.base?.value);
+    const description = [result.longDescription, result.shortDescription, result.composition]
+      .filter((part): part is string => Boolean(part))
+      .map((part) => part.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim())
+      .filter((part) => part && !/be the first to shop|new and special deals/i.test(part))
+      .filter((part, index, all) => all.indexOf(part) === index)
+      .join(" ");
+    return {
+      title: current.title || result.name,
+      description: current.description || description || undefined,
+      price: current.price || (amount != null ? formatShopPrice(amount) : undefined),
+      currency:
+        current.currency ||
+        (amount != null ? result.prices?.base?.currency?.code : undefined),
+      image_url: current.image_url,
+      brand: current.brand || "Uniqlo",
+    };
+  } catch {
+    return current;
+  }
+}
+
+async function draftFromShopifyJson(pageUrl: URL): Promise<ProductDraft | null> {
+  if (isHandEntryHost(pageUrl.hostname)) return null;
+  return asDraft(finish(await shopifyJsonFill(pageUrl, {}), pageUrl));
+}
+
 export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
-  const { html, finalUrl } = await fetchHtml(rawUrl);
+  let requested: URL;
+  try {
+    requested = new URL(rawUrl);
+  } catch {
+    throw new ExtractError("invalid_url");
+  }
+  let html: string;
+  let finalUrl: URL;
+  try {
+    ({ html, finalUrl } = await fetchHtml(rawUrl));
+  } catch (error) {
+    if (
+      error instanceof ExtractError &&
+      (error.code === "no_title" ||
+        error.code === "blocked_by_site" ||
+        error.code === "fetch_failed" ||
+        error.code === "timeout")
+    ) {
+      const fromJson = await draftFromShopifyJson(requested);
+      if (fromJson) return fromJson;
+    }
+    throw error;
+  }
   if (
     /amazon/i.test(finalUrl.hostname) &&
     (/\/s$/i.test(finalUrl.pathname) || finalUrl.pathname === "/s")
   ) {
-    throw new ExtractError("no_title");
-  }
-  if (/ikea\./i.test(finalUrl.hostname) && /\/cat\//i.test(finalUrl.pathname)) {
     throw new ExtractError("no_title");
   }
   if (/apple\.com$/i.test(finalUrl.hostname) && /\/search\//i.test(finalUrl.pathname)) {
@@ -76,36 +157,43 @@ export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
   if (/jcrew\.com$/i.test(finalUrl.hostname) && /\/categories\//i.test(finalUrl.pathname)) {
     throw new ExtractError("no_title");
   }
-  try {
-    const requested = new URL(rawUrl);
-    if (
-      /\/products\//i.test(requested.pathname) &&
-      (/^\/home\/?$/i.test(finalUrl.pathname) ||
-        finalUrl.pathname === "/" ||
-        /\/collections\//i.test(finalUrl.pathname) ||
-        /\/sale\/?$/i.test(finalUrl.pathname))
-    ) {
-      throw new ExtractError("no_title");
-    }
-  } catch (error) {
-    if (error instanceof ExtractError) throw error;
+  if (isLostProductPage(requested, finalUrl)) {
+    const fromJson = await draftFromShopifyJson(requested);
+    if (fromJson) return fromJson;
+    throw new ExtractError("no_title");
   }
-  const wall =
-    html.length < 40_000 &&
-    /javascript is disabled|enable javascript|please enable js|captcha|robot check|validatecaptcha|opfcaptcha|datadome|captcha-delivery|cf-error-details|attention required!|just a moment|sorry, you have been blocked|cloudflare ray id|correios\.donotsend/i.test(
-      html,
-    );
   const amazonCaptcha =
     /amazon/i.test(finalUrl.hostname) &&
     /id="captchacharacters"/i.test(html) &&
     !/id="productTitle"/i.test(html);
-  if ((wall && !/id="productTitle"/i.test(html)) || amazonCaptcha) {
+  if (isHtmlBotWall(html) || amazonCaptcha) {
+    if (!amazonCaptcha) {
+      const fromJson =
+        (await draftFromShopifyJson(finalUrl)) ?? (await draftFromShopifyJson(requested));
+      if (fromJson) return fromJson;
+    }
     throw new ExtractError("blocked_by_site");
   }
   let parsed = parseProductHtml(html, finalUrl);
   parsed = finish(await shopifyJsonFill(finalUrl, parsed), finalUrl);
+  parsed = finish(await uniqloJsonFill(finalUrl, parsed), finalUrl);
   const draft = asDraft(parsed);
-  if (!draft) throw new ExtractError("no_title");
+  if (!draft) {
+    const fromJson =
+      (await draftFromShopifyJson(finalUrl)) ?? (await draftFromShopifyJson(requested));
+    if (fromJson) return fromJson;
+    if (isHandEntryHost(requested.hostname) || isHandEntryHost(finalUrl.hostname)) {
+      throw new ExtractError("blocked_by_site");
+    }
+    if (
+      /amazon/i.test(requested.hostname) &&
+      /\/dp\//i.test(requested.pathname) &&
+      !(/\/s$/i.test(finalUrl.pathname) || finalUrl.pathname === "/s")
+    ) {
+      throw new ExtractError("blocked_by_site");
+    }
+    throw new ExtractError("no_title");
+  }
   return draft;
 }
 

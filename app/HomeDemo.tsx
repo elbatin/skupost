@@ -19,9 +19,10 @@ import {
 import { LIMIT_UPGRADE, parseLimitKind, type LimitUpgrade } from "@/lib/billing/limits";
 import { LimitUpgradeAction } from "@/components/LimitUpgradeAction";
 import type { GenerationOutput } from "@/lib/ai/schema";
-import { CLAIM_STORAGE_KEY, DRAFT_STORAGE_KEY } from "@/lib/claim/storage";
+import { CLAIM_STORAGE_KEY, DRAFT_STORAGE_KEY, DRAFT_URL_STORAGE_KEY } from "@/lib/claim/storage";
 import { amazonProductUrl } from "@/lib/extract/amazon-url";
 import { EXTRACT_MESSAGES, type ExtractErrorCode, type ProductDraft } from "@/lib/extract/types";
+import { isOpenHandEntryReason } from "@/lib/extract/hand-entry";
 import { GenerationCards } from "@/lib/generation-cards";
 import { createClient } from "@/lib/supabase/client";
 
@@ -65,18 +66,38 @@ export function HomeDemo({
   async function onGenerate(event: FormEvent) {
     event.preventDefault();
     if (!link.trim()) {
+      try {
+        sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch {
+        /* ignore */
+      }
       setError(EXTRACT_MESSAGES.invalid_url);
       setErrorCode("invalid_url");
       return;
     }
     const amazon = amazonProductUrl(link);
+    const extractUrl = amazon && !amazon.searchOnly ? amazon.href : link;
+    if (amazon && extractUrl !== link) setLink(extractUrl);
     if (amazon?.searchOnly) {
+      try {
+        sessionStorage.setItem(DRAFT_URL_STORAGE_KEY, extractUrl);
+        sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch {
+        /* ignore quota */
+      }
       setError(EXTRACT_MESSAGES.no_title);
       setErrorCode("no_title");
       return;
     }
-    const extractUrl = amazon && !amazon.searchOnly ? amazon.href : link;
-    if (amazon && extractUrl !== link) setLink(extractUrl);
+    const keepUrlOnly = () => {
+      try {
+        sessionStorage.setItem(DRAFT_URL_STORAGE_KEY, extractUrl);
+        sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch {
+        /* ignore quota */
+      }
+    };
+    keepUrlOnly();
     setPhase("reading");
     setError(null);
     setErrorCode(null);
@@ -84,6 +105,8 @@ export function HomeDemo({
     setPosts(null);
     setGenerationId(null);
     setProduct(null);
+    let writing = false;
+    let extracted: ProductDraft | null = null;
     try {
       const extractResponse = await fetch("/api/extract", {
         method: "POST",
@@ -92,6 +115,7 @@ export function HomeDemo({
         body: JSON.stringify({ url: extractUrl }),
       });
       if (extractResponse.status === 429) {
+        keepUrlOnly();
         setError(EXTRACT_MESSAGES.rate_limited);
         setErrorCode("rate_limited");
         setPhase("idle");
@@ -106,6 +130,7 @@ export function HomeDemo({
         try {
           extractPayload = JSON.parse(extractRaw) as typeof extractPayload;
         } catch {
+          keepUrlOnly();
           setError(EXTRACT_MESSAGES.fetch_failed);
           setErrorCode("fetch_failed");
           setPhase("idle");
@@ -113,20 +138,34 @@ export function HomeDemo({
         }
       }
       if (!extractResponse.ok || !extractPayload.product) {
-        setError(extractPayload.error?.message ?? EXTRACT_MESSAGES.fetch_failed);
-        setErrorCode(extractPayload.error?.code ?? "fetch_failed");
+        keepUrlOnly();
+        const rawCode = extractPayload.error?.code;
+        const code = rawCode === "csrf" ? "fetch_failed" : (rawCode ?? "fetch_failed");
+        setError(
+          rawCode === "csrf"
+            ? EXTRACT_MESSAGES.fetch_failed
+            : (extractPayload.error?.message ?? EXTRACT_MESSAGES.fetch_failed),
+        );
+        setErrorCode(isOpenHandEntryReason(code) ? code : "fetch_failed");
         setPhase("idle");
         return;
       }
 
-      const extracted = extractPayload.product;
+      extracted = extractPayload.product;
       setProduct(extracted);
-      if ((extracted.description?.trim().length ?? 0) < 80) {
+      const keepDraft = () => {
+        if (!extracted) return;
         try {
-          sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(extracted));
+          sessionStorage.setItem(
+            DRAFT_STORAGE_KEY,
+            JSON.stringify({ ...extracted, url: extractUrl }),
+          );
         } catch {
           /* ignore quota */
         }
+      };
+      keepDraft();
+      if ((extracted.description?.trim().length ?? 0) < 80) {
         setError(
           "This listing barely has a description. Open the editor, add a few lines, then generate — the posts stay closer to the product.",
         );
@@ -135,6 +174,7 @@ export function HomeDemo({
         return;
       }
       setPhase("writing");
+      writing = true;
       const generateResponse = await fetch("/api/generate", {
         method: "POST",
         credentials: "include",
@@ -156,6 +196,7 @@ export function HomeDemo({
         try {
           generatePayload = JSON.parse(generateRaw) as typeof generatePayload;
         } catch {
+          keepDraft();
           setError(GENERATE_MESSAGES.provider_error);
           setErrorCode("provider_error");
           setPhase("idle");
@@ -163,6 +204,7 @@ export function HomeDemo({
         }
       }
       if (generatePayload.error?.code === "limit_reached") {
+        keepDraft();
         const kind = parseLimitKind(generatePayload.error.kind) ?? "free";
         setUpgrade(generatePayload.error.upgrade ?? LIMIT_UPGRADE[kind]);
         setError(generatePayload.error.message ?? LIMIT_MESSAGES[kind]);
@@ -170,9 +212,32 @@ export function HomeDemo({
         setPhase("idle");
         return;
       }
+      if (generatePayload.error?.code === "demo_limit" || generatePayload.error?.code === "demo_unavailable") {
+        keepDraft();
+        setError(generatePayload.error.message ?? GENERATE_MESSAGES[generatePayload.error.code]);
+        setErrorCode(generatePayload.error.code);
+        setPhase("idle");
+        return;
+      }
+      if (generatePayload.error?.code === "csrf") {
+        keepDraft();
+        setError(GENERATE_MESSAGES.provider_error);
+        setErrorCode("provider_error");
+        setPhase("idle");
+        return;
+      }
       if (!generateResponse.ok || !generatePayload.posts) {
-        setError(generatePayload.error?.message ?? GENERATE_MESSAGES.provider_error);
-        setErrorCode(generatePayload.error?.code ?? "provider_error");
+        keepDraft();
+        const code =
+          generatePayload.error?.code === "csrf"
+            ? "provider_error"
+            : (generatePayload.error?.code ?? "provider_error");
+        setError(
+          generatePayload.error?.code === "csrf"
+            ? GENERATE_MESSAGES.provider_error
+            : (generatePayload.error?.message ?? GENERATE_MESSAGES.provider_error),
+        );
+        setErrorCode(code);
         setPhase("idle");
         return;
       }
@@ -186,8 +251,24 @@ export function HomeDemo({
       setPhase("done");
       window.setTimeout(() => setPhase("idle"), 400);
     } catch {
-      setError(EXTRACT_MESSAGES.fetch_failed);
-      setErrorCode("fetch_failed");
+      if (writing) {
+        if (extracted) {
+          try {
+            sessionStorage.setItem(
+              DRAFT_STORAGE_KEY,
+              JSON.stringify({ ...extracted, url: extractUrl }),
+            );
+          } catch {
+            /* ignore quota */
+          }
+        }
+        setError(GENERATE_MESSAGES.provider_error);
+        setErrorCode("provider_error");
+      } else {
+        keepUrlOnly();
+        setError(EXTRACT_MESSAGES.fetch_failed);
+        setErrorCode("fetch_failed");
+      }
       setPhase("idle");
     }
   }
@@ -195,8 +276,21 @@ export function HomeDemo({
   const showSignupCta = errorCode === "demo_limit" || errorCode === "demo_unavailable";
   const showLimitCta = errorCode === "limit_reached" && upgrade;
   const firstReel = posts?.reels[0];
-  const loginHref = generationId ? `/login?claim=${generationId}` : "/login";
+  const loginHref = generationId
+    ? `/login?claim=${generationId}`
+    : product
+      ? "/login?next=/generate"
+      : "/login";
   const lockTeaser = Boolean(posts && firstReel && !signedIn);
+  const editorParams = new URLSearchParams();
+  if (link.trim()) editorParams.set("url", link.trim());
+  if (errorCode === "thin_listing" || isOpenHandEntryReason(errorCode)) {
+    editorParams.set("reason", errorCode);
+  } else {
+    editorParams.set("reason", "hand_entry");
+  }
+  const editorQs = editorParams.toString();
+  const editorHref = editorQs ? `/generate?${editorQs}` : "/generate";
 
   return (
       <div className="flex w-full flex-col items-center gap-space-8 text-center">
@@ -228,8 +322,8 @@ export function HomeDemo({
             .
           </h1>
           <p className="max-w-measure text-body">
-            Paste a product page URL — Amazon, Shopify, Walmart, IKEA, Nike, and
-            other public listings. Not a search page. We read the name, description,
+            Paste a product page URL — Amazon, Shopify, IKEA, Nike, Uniqlo, Hepsiburada, and
+            other public listings. Not a search or category page. We read the name, description,
             price, and image, then write seven days of copy. You still shoot the photos.
           </p>
           <form
@@ -249,6 +343,11 @@ export function HomeDemo({
               />
             </div>
             <GeneratePostsButton phase={phase} />
+            {phase === "idle" && !posts ? (
+              <Link href={editorHref} className="text-small underline">
+                Or enter the product by hand
+              </Link>
+            ) : null}
             {phase === "reading" || phase === "writing" ? (
               <p className="text-small">
                 {phase === "reading" ? "Reading product page…" : "Writing posts…"}
@@ -296,28 +395,39 @@ export function HomeDemo({
           {error ? (
             <div className="w-full text-left">
               <ErrorState
-                title={showLimitCta ? "Generation limit reached" : undefined}
+                title={
+                  showLimitCta
+                    ? "Generation limit reached"
+                    : showSignupCta
+                      ? "Log in to keep generating"
+                      : errorCode === "thin_listing"
+                        ? "Add a short description"
+                        : errorCode === "provider_error" || errorCode === "timeout"
+                          ? "Could not finish that step"
+                          : isOpenHandEntryReason(errorCode)
+                            ? "Enter the product by hand"
+                            : "Could not finish that step"
+                }
                 body={error}
                 action={
                   showLimitCta && upgrade ? (
                     <LimitUpgradeAction upgrade={upgrade} />
                   ) : showSignupCta ? (
                     <Link
-                      href="/login"
+                      href={loginHref}
                       className="inline-flex w-fit rounded-md border border-border-subtle px-space-4 py-space-2 text-body font-semibold"
                     >
                       Log in
                     </Link>
                   ) : (
-                    <Link href="/generate" className="text-small underline">
+                    <Link href={editorHref} className="text-small underline">
                       {errorCode === "thin_listing"
                         ? "Open the editor with this product"
-                        : errorCode === "blocked_by_site" ||
-                            errorCode === "fetch_failed" ||
-                            errorCode === "timeout" ||
-                            errorCode === "no_title"
-                          ? "Type the listing in Generate"
-                          : "Enter the details by hand"}
+                        : errorCode === "provider_error" || errorCode === "timeout"
+                          ? "Open the editor with this product"
+                          : isOpenHandEntryReason(errorCode)
+                            ? "Type the listing in Generate"
+                            : "Enter the details by hand"}
                     </Link>
                   )
                 }
@@ -337,12 +447,15 @@ export function HomeDemo({
               <div className="pointer-events-none select-none overflow-hidden blur-[3px] opacity-80">
                 <GenerationCards posts={posts} skipFirstReel />
               </div>
-              <div className="absolute inset-0 flex items-center justify-center bg-paper/80">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-space-3 bg-paper/80">
                 <Link
                   href={loginHref}
                   className="inline-flex w-fit shrink-0 items-center justify-center rounded-md border border-border-subtle bg-transparent px-space-4 py-space-2 text-body font-semibold text-ink"
                 >
                   Log in to claim these posts
+                </Link>
+                <Link href={editorHref} className="text-small underline">
+                  Open in the editor
                 </Link>
               </div>
             </div>
@@ -362,7 +475,7 @@ export function HomeDemo({
                 View in history
               </Link>
             ) : null}
-            <Link href="/generate" className="text-small underline">
+            <Link href={editorHref} className="text-small underline">
               Full editor
             </Link>
           </div>

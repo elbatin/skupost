@@ -11,10 +11,18 @@ import {
   parseWalmartFromHtml,
   parseWayfairFromHtml,
   parseNeweggFromHtml,
+  parseBestBuyFromHtml,
   parseUniqloFromHtml,
   parseBagguFromHtml,
   parseCeraveFromHtml,
+  parseIkeaFromHtml,
+  parseNikeFromHtml,
+  parseAppleFromHtml,
 } from "../lib/extract/sites.ts";
+import { isLostProductPage } from "../lib/extract/lost-page.ts";
+import { isHtmlBotWall } from "../lib/extract/bot-wall.ts";
+import { isHandEntryHost, isOpenHandEntryReason } from "../lib/extract/hand-entry.ts";
+import { currencyFromHost, formatShopPrice, pickUniqloAmount } from "../lib/extract/currency.ts";
 import { parseJsonLdFromHtml } from "../lib/extract/json-ld.ts";
 import { parseOpenGraphFromHtml } from "../lib/extract/open-graph.ts";
 import { amazonProductUrl } from "../lib/extract/amazon-url.ts";
@@ -28,16 +36,25 @@ function cleanProductTitle(raw) {
   );
   const colon = title.lastIndexOf(" : ");
   if (colon > 12 && /amazon/i.test(title.slice(colon))) title = title.slice(0, colon).trim();
+  title = title.replace(/(\d)\s+"$/g, "$1\"");
   return title.trim() || raw.trim();
 }
 
 function isJunkProductTitle(title) {
   const t = title.replace(/\s+/g, " ").trim();
   if (t.length < 4) return true;
+  if (/^(undefined|null|nan)$/i.test(t)) return true;
+  if (/access to this page has been denied/i.test(t)) return true;
+  if (/computer parts, laptops, electronics/i.test(t)) return true;
+  if (/buy undefined|read reviews and buy/i.test(t)) return true;
   if (/^amazon(\.[a-z.]+)?\s*[:|]/i.test(t)) return true;
   if (/hang tight|routing to checkout/i.test(t)) return true;
   if (/women.?s sweaters, cardigans and rollneck/i.test(t)) return true;
   if (/stylish water bottles, travel mugs/i.test(t)) return true;
+  if (/^products$/i.test(t)) return true;
+  if (/ve fiyatlar/i.test(t)) return true;
+  if (/elbiseler 20\d{2}/i.test(t)) return true;
+  if (/addtocol?cart sticky|3grid addtocart/i.test(t)) return true;
   return false;
 }
 
@@ -109,6 +126,47 @@ const amazonBtf = parseAmazon(
   new URL("https://www.amazon.com.tr/dp/B0D3HLNGT8"),
 );
 assert.match(amazonBtf.description ?? "", /Çelik kanca/);
+
+const amazonBuyBox = parseAmazon(
+  null,
+  `<span id="productTitle">iPad</span>
+<div id="corePriceDisplay_desktop_feature_div">
+<span class="a-price-whole">269</span><span class="a-price-fraction">00</span>
+</div>
+<script>"priceAmount":501.60 "displayPrice":"$501.60"</script>`,
+  new URL("https://www.amazon.com/dp/B0D47NK52H"),
+);
+assert.equal(amazonBuyBox.price, "269");
+assert.equal(amazonBuyBox.currency, "USD");
+
+const amazonPay = parseAmazon(
+  null,
+  `<span id="productTitle">iPad</span>
+<span class="a-price priceToPay"><span class="a-offscreen">$269.00</span></span>
+<script>"priceAmount":501.60 "displayPrice":"$501.60"</script>`,
+  new URL("https://www.amazon.com/dp/B09G9FPHY6"),
+);
+assert.equal(amazonPay.price, "269");
+
+const amazonVisibleOverJson = parseAmazon(
+  null,
+  `<span id="productTitle">iPad</span>
+<div id="ppd"><span class="a-price-whole">269</span><span class="a-price-fraction">00</span></div>
+<script>"displayPrice":"$501.60" "priceAmount":501.60</script>`,
+  new URL("https://www.amazon.com/dp/B09G9FPHY6"),
+);
+assert.equal(amazonVisibleOverJson.price, "269");
+
+const amazonSkipList = parseAmazon(
+  null,
+  `<span id="productTitle">iPad</span>
+<div id="corePriceDisplay_desktop_feature_div">
+<span class="a-price a-text-price"><span class="a-offscreen">$501.60</span><span class="a-price-whole">501</span><span class="a-price-fraction">60</span></span>
+<span class="a-price"><span class="a-offscreen">$269.00</span><span class="a-price-whole">269</span><span class="a-price-fraction">00</span></span>
+</div>`,
+  new URL("https://www.amazon.com/dp/B09G9FPHY6"),
+);
+assert.equal(amazonSkipList.price, "269");
 
 const amazonWarn = parseAmazon(
   null,
@@ -393,6 +451,27 @@ const targetBrand = parseTargetFromHtml(
 assert.equal(targetBrand.brand, "The Children's Place");
 assert.equal(targetBrand.price, "10.95");
 assert.match(targetBrand.description ?? "", /pique polo/);
+const targetShell = parseTargetFromHtml(
+  `<h1 data-test="product-title">undefined</h1>
+<meta property="og:description" content="Read reviews and buy undefined at Target.">`,
+  new URL("https://www.target.com/p/up-up-milk/-/A-14733864"),
+);
+assert.equal(targetShell.title, undefined);
+assert.equal(isJunkProductTitle("undefined"), true);
+
+const bestbuy = parseBestBuyFromHtml(
+  `<div class="sku-title"><h1>Apple - iPhone 16 128GB - Black</h1></div>
+<div class="priceView-customer-price"><span>$829.99</span></div>
+<script>"brand":"Apple"</script>
+<meta property="og:image" content="https://pisces.bbystatic.com/iphone.jpg">
+<meta property="og:description" content="iPhone 16 with A18 chip and Camera Control.">`,
+  new URL("https://www.bestbuy.com/site/apple-iphone-16-128gb-black/6566596.p?skuId=6566596"),
+);
+assert.equal(bestbuy.title, "Apple - iPhone 16 128GB - Black");
+assert.equal(bestbuy.price, "829.99");
+assert.equal(bestbuy.currency, "USD");
+assert.equal(bestbuy.brand, "Apple");
+assert.match(bestbuy.description ?? "", /Camera Control/);
 assert.equal(isJunkProductTitle("Amazon.com.tr : plastik elbise askisi"), true);
 assert.equal(isJunkProductTitle("Orret Home 20 Adet Askı"), false);
 assert.equal(isJunkProductTitle("Hang Tight! Routing to checkout..."), true);
@@ -492,9 +571,25 @@ const hepsiClass = parseHepsiburadaFromHtml(
 <div class="sf-ProductDescription productDescriptionContent"><h3>Slim Askı</h3>Ultra ince profili, standart askılara göre daha az yer kaplar.</div>`,
   new URL("https://www.hepsiburada.com/slim-p-HBCV00009J0N8D"),
 );
-assert.equal(hepsiClass.brand, "Macromax");
+assert.equal(hepsiClass.brand, undefined);
 assert.equal(hepsiClass.price, "119.90");
 assert.match(hepsiClass.description ?? "", /Ultra ince/);
+
+const hepsiPm = parseHepsiburadaFromHtml(
+  `<script>"productName":"ROG Strix G16","brandName":"ASUS","currentPrice":{"value":129999}</script>
+<meta property="og:image" content="https://productimages.hepsiburada.net/rog.jpg">
+<div id="productDescriptionContent"><p>16 inç oyuncu dizüstü, RTX 5080.</p></div>`,
+  new URL("https://www.hepsiburada.com/asus-rog-strix-g16-pm-HBC0000A11T0T"),
+);
+assert.equal(hepsiPm.title, "ROG Strix G16");
+assert.equal(hepsiPm.price, "129999");
+assert.equal(hepsiPm.brand, "ASUS");
+
+const hepsiCat = parseHepsiburadaFromHtml(
+  `<script>"productName":"Should not parse category"</script>`,
+  new URL("https://www.hepsiburada.com/dizustu-bilgisayarlar-c-98"),
+);
+assert.equal(hepsiCat.title, undefined);
 
 const trendyol = parseTrendyolFromHtml(
   `window.__PRODUCT_DETAIL_APP_INITIAL_STATE__ = {"product":{"name":"Slim Askı 20'li","brand":{"name":"Orret"},"salePrice":189,"images":["https://cdn.dsmcdn.com/aski.jpg"],"description":"Dolap ici slim plastik askı seti, 20 adet."}}`,
@@ -565,6 +660,15 @@ assert.equal(uniqlo.currency, "USD");
 assert.match(uniqlo.description ?? "", /SUPIMA cotton/);
 assert.equal(uniqlo.brand, "Uniqlo");
 
+const uniqloLong = parseUniqloFromHtml(
+  `<meta property="og:title" content="Unisex SUPIMA Cotton T-Shirt | UNIQLO US">
+{"prices":{"base":{"currency":{"code":"USD","symbol":"$"},"value":14.9},"promo":null},"shortDescription":"Our smooth, premium 100% SUPIMA cotton T-shirt.","longDescription":"- Smooth, pilling-resistant 100% SUPIMA cotton. &lt;br&gt;- Basic design styles alone or layered.","composition":"100% Cotton&lt;br&gt;&lt;br&gt;Imported"}`,
+  new URL("https://www.uniqlo.com/us/en/products/E422990-000/00"),
+);
+assert.match(uniqloLong.description ?? "", /pilling-resistant/);
+assert.match(uniqloLong.description ?? "", /100% Cotton/);
+assert.equal((uniqloLong.description?.length ?? 0) > 80, true);
+
 const baggu = parseBagguFromHtml(
   `{"text":"Our reusable bag isn't just for the grocery store, it's for everywhere and hauls almost anything."}
 {"text":"Holds up to 50lbs "}
@@ -595,6 +699,165 @@ assert.equal(ceraveCream.title, "Moisturizing Cream");
 assert.equal(ceraveCream.price, "14.99");
 assert.match(ceraveCream.description ?? "", /ceramides/);
 assert.equal(ceraveCream.image_url, "https://www.cerave.com/-/media/cream.jpg");
+
+const ikeaPip = parseIkeaFromHtml(
+  `<h1 class="pip-header-section__title--hero">LACK</h1>
+<span class="pip-header-section__title--aside">Side table, 21 5/8x21 5/8 "</span>
+<span data-testid="price-integer">16</span>
+<span data-testid="price-decimal">99</span>
+<div class="pip-product-details__description"><p>Easy to assemble. Matches the KALLAX series.</p></div>
+<meta property="og:image" content="https://www.ikea.com/us/en/images/lack.jpg">`,
+  new URL("https://www.ikea.com/us/en/p/lack-side-table-white-30449908/"),
+);
+assert.equal(ikeaPip.title, "LACK — Side table, 21 5/8x21 5/8\"");
+assert.equal(ikeaPip.price, "16.99");
+assert.equal(ikeaPip.brand, "IKEA");
+assert.match(ikeaPip.description ?? "", /KALLAX/);
+
+const ikeaCat = parseIkeaFromHtml(
+  `<h1 class="pip-header-section__title--hero">BILLY Bookcases</h1>`,
+  new URL("https://www.ikea.com/us/en/cat/billy-bookcases-58288/"),
+);
+assert.equal(ikeaCat.title, undefined);
+
+assert.equal(
+  isLostProductPage(
+    new URL("https://www.ikea.com/us/en/p/billy-bookcase-white-00263850/"),
+    new URL("https://www.ikea.com/us/en/cat/billy-bookcases-58288/"),
+  ),
+  true,
+);
+assert.equal(
+  isLostProductPage(
+    new URL("https://www.hepsiburada.com/orret-home-20-adet-elbis-aski-p-HBCV00005QJ3K4"),
+    new URL("https://www.hepsiburada.com/elbiseler-c-12087202"),
+  ),
+  true,
+);
+assert.equal(
+  isLostProductPage(
+    new URL("https://www.hepsiburada.com/orret-home-20-adet-elbis-aski-p-HBCV00005QJ3K4"),
+    new URL("https://www.hepsiburada.com/orret-home-20-adet-elbis-aski-pm-HBCV00005QJ3K4"),
+  ),
+  false,
+);
+assert.equal(
+  isLostProductPage(
+    new URL("https://www.hepsiburada.com/asus-rog-strix-g16-pm-HBC0000A11T0T"),
+    new URL("https://www.hepsiburada.com/dizustu-bilgisayarlar-c-98"),
+  ),
+  true,
+);
+assert.equal(
+  isLostProductPage(
+    new URL("https://www.ikea.com/us/en/p/lack-side-table-white-30449908/"),
+    new URL("https://www.ikea.com/us/en/p/lack-side-table-white-30449908/"),
+  ),
+  false,
+);
+assert.equal(
+  isLostProductPage(
+    new URL("https://www.gap.com/browse/product.do?pid=700176002"),
+    new URL("https://www.gap.com/Asset_Archive/AllBrands/franchiseLandingPages/gap/franchiseLanding-gap-tr.html"),
+  ),
+  true,
+);
+assert.equal(
+  isLostProductPage(
+    new URL("https://www.lululemon.com/en-us/p/align-high-rise-pant-28/_/prod2020012"),
+    new URL("https://shop.lululemon.com/"),
+  ),
+  true,
+);
+
+const uniqloLow = parseUniqloFromHtml(
+  `<meta property="og:title" content="Unisex SUPIMA Cotton T-Shirt | UNIQLO US">
+{"prices":{"base":{"currency":{"code":"USD","symbol":"$"},"value":1.9},"promo":null},"shortDescription":"100% SUPIMA cotton with a premium texture."}`,
+  new URL("https://www.uniqlo.com/us/en/products/E422990-000/00"),
+);
+assert.equal(uniqloLow.price, undefined);
+assert.equal(uniqloLow.brand, "Uniqlo");
+
+const nike = parseNikeFromHtml(
+  `"fullTitle":"Air Force 1 Low Men's Shoes"
+"productDescription":"Comfortable, durable and timeless—it’s number one for a reason."
+"subtitle":"Men's Shoes"
+"colorDescription":"White/White"
+"currentPrice":130
+<meta property="og:image" content="https://static.nike.com/af1.jpg">`,
+  new URL("https://www.nike.com/t/air-force-1-07-mens-shoes-5QFp5Z/CW2288-111"),
+);
+assert.equal(nike.title, "Air Force 1 Low Men's Shoes");
+assert.equal(nike.price, "130");
+assert.equal(nike.currency, "USD");
+assert.equal(nike.brand, "Nike");
+assert.match(nike.description ?? "", /timeless/);
+assert.match(nike.description ?? "", /White\/White/);
+assert.equal(nike.image_url, "https://static.nike.com/af1.jpg");
+
+const apple = parseAppleFromHtml(
+  `<meta property="og:title" content="Buy iPhone 16 - Apple">
+<span class="dimensionCapacity">128<small>GB</small></span>
+<span class="dimensionColor">Pink</span>
+<span class="dimensionColor">Black</span>
+<p>6.1-inch display</p>
+<p>Camera Control for faster access to photo and video tools</p>
+<p>Action button</p>`,
+  new URL("https://www.apple.com/shop/buy-iphone/iphone-16"),
+);
+assert.equal(apple.title, "iPhone 16");
+assert.equal(apple.brand, "Apple");
+assert.match(apple.description ?? "", /128GB/);
+assert.match(apple.description ?? "", /Pink/);
+assert.match(apple.description ?? "", /Camera Control/);
+
+assert.equal(isHandEntryHost("www.walmart.com"), true);
+assert.equal(isHandEntryHost("www.amazon.com"), false);
+
+assert.equal(isJunkProductTitle("Products"), true);
+assert.equal(isJunkProductTitle("Tasarım Telefon Kılıfları ve Fiyatları"), true);
+assert.equal(isJunkProductTitle("Elbiseler 2026 | Kadın Elbise Modelleri"), true);
+assert.equal(isJunkProductTitle("3Grid AddToCart Sticky"), true);
+
+assert.equal(isHtmlBotWall(`<title>Robot or human?</title>${"x".repeat(50_000)}`), true);
+assert.equal(isHtmlBotWall(`<span id="productTitle">Tote</span> captcha robot check`), false);
+assert.equal(
+  isHtmlBotWall(`<title>Access to this page has been denied</title><meta name="description" content="px-captcha">`),
+  true,
+);
+assert.equal(isHandEntryHost("www.wayfair.com"), true);
+assert.equal(isHandEntryHost("www.newegg.com"), true);
+assert.equal(isHandEntryHost("www.adidas.com"), true);
+assert.equal(isHandEntryHost("www.sephora.com"), true);
+assert.equal(isHandEntryHost("www.nordstrom.com"), true);
+assert.equal(isHandEntryHost("www.patagonia.com"), true);
+assert.equal(isHandEntryHost("www.costco.com"), true);
+assert.equal(isHandEntryHost("www.zara.com"), true);
+assert.equal(isHandEntryHost("www.rei.com"), true);
+assert.equal(isHandEntryHost("www.hm.com"), true);
+assert.equal(isHandEntryHost("www.shein.com"), true);
+assert.equal(isHandEntryHost("tr.aliexpress.com"), true);
+assert.equal(isHandEntryHost("www.lululemon.com"), true);
+assert.equal(isOpenHandEntryReason("invalid_url"), true);
+assert.equal(isOpenHandEntryReason("blocked_address"), true);
+assert.equal(isOpenHandEntryReason("too_many_redirects"), true);
+assert.equal(isOpenHandEntryReason("thin_listing"), false);
+assert.equal(isHtmlBotWall(`<title>Hang Tight! Routing to checkout...</title>${"x".repeat(50)}`), true);
+assert.equal(isJunkProductTitle("Access to this page has been denied"), true);
+assert.equal(currencyFromHost("www.amazon.com"), "USD");
+assert.equal(currencyFromHost("www.allbirds.com"), "USD");
+assert.equal(currencyFromHost("www.amazon.ca"), "CAD");
+assert.equal(currencyFromHost("www.amazon.co.uk"), "GBP");
+assert.equal(currencyFromHost("www.ikea.com"), "USD");
+assert.equal(currencyFromHost("au.keepcup.com"), "AUD");
+assert.equal(currencyFromHost("uk.keepcup.com"), "GBP");
+assert.equal(currencyFromHost("ca.keepcup.com"), "CAD");
+assert.equal(formatShopPrice(501.6), "501.60");
+assert.equal(formatShopPrice(130), "130");
+assert.equal(formatShopPrice(16.99), "16.99");
+assert.equal(pickUniqloAmount(undefined, 1.9), 1.9);
+assert.equal(pickUniqloAmount(undefined, 24.9), 24.9);
+assert.equal(pickUniqloAmount(19.9, 1.9), 19.9);
 
 console.log("extract fixtures ok");
 

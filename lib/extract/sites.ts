@@ -75,6 +75,39 @@ function parseMoney(raw: string): { price?: string; currency?: string } {
   return { price: String(amount), currency };
 }
 
+function amazonVisibleMoney(block: string): { price?: string; currency?: string } {
+  for (const match of block.matchAll(/class="a-price-whole">\s*([^<]+)/gi)) {
+    const idx = match.index ?? 0;
+    const prefix = block.slice(Math.max(0, idx - 320), idx);
+    const listAt = prefix.lastIndexOf("a-text-price");
+    const saleAt = Math.max(
+      prefix.lastIndexOf("priceToPay"),
+      prefix.lastIndexOf("aok-align-center"),
+      prefix.lastIndexOf('class="a-price"'),
+    );
+    if (listAt >= 0 && listAt > saleAt) continue;
+    const frac = block.slice(idx, idx + 180).match(/class="a-price-fraction">\s*([^<]+)/i)?.[1];
+    const combined = frac
+      ? `${match[1].replace(/[^\d]/g, "")}.${frac.replace(/[^\d]/g, "")}`
+      : match[1];
+    const money = parseMoney(decodeEntities(combined));
+    if (money.price) return money;
+  }
+  const offscreen = block.match(/class="a-offscreen">\s*(\$[^<]+)/i)?.[1];
+  if (offscreen) {
+    const money = parseMoney(decodeEntities(offscreen));
+    if (money.price) return money;
+  }
+  const display = block.match(/"displayPrice"\s*:\s*"([^"]+)"/)?.[1];
+  if (display) {
+    const money = parseMoney(decodeEntities(display));
+    if (money.price) return money;
+  }
+  const amount = block.match(/"priceAmount"\s*:\s*([0-9]+(?:\.[0-9]+)?)/)?.[1];
+  if (amount) return { price: String(Number.parseFloat(amount)) };
+  return {};
+}
+
 function amazonHost(hostname: string): boolean {
   return /(^|\.)amazon\.(com|com\.tr|co\.uk|de|fr|it|es|ca|com\.mx|com\.au|co\.jp|in|ae|sa|nl|se|pl|eg|sg|com\.be|com\.br)$/i.test(
     hostname,
@@ -216,10 +249,15 @@ export function parseAmazon(
   }
 
   let money: { price?: string; currency?: string } = {};
+  const buyBox =
+    html.match(/id="corePriceDisplay_desktop_feature_div"[\s\S]{0,2500}/i)?.[0] ??
+    html.match(/id="corePrice_desktop"[\s\S]{0,2000}/i)?.[0] ??
+    "";
+  if (buyBox) money = { ...money, ...amazonVisibleMoney(buyBox) };
   const twisterPriceJson = html.match(
     /twister-plus-buying-options-price-data">(\{[\s\S]*?\})<\/div>/i,
   )?.[1];
-  if (twisterPriceJson) {
+  if (!money.price && twisterPriceJson) {
     try {
       const parsed = JSON.parse(twisterPriceJson) as Record<string, unknown>;
       const firstGroup = Object.values(parsed)[0];
@@ -248,13 +286,20 @@ export function parseAmazon(
       /* ignore */
     }
   }
-  const amountMatch = html.match(/"priceAmount"\s*:\s*([0-9]+(?:\.[0-9]+)?)/);
-  if (!money.price && amountMatch) {
-    money = { ...money, price: String(Number.parseFloat(amountMatch[1])) };
+  if (!money.price) {
+    const toPay =
+      html.match(/class="[^"]*priceToPay[^"]*"[\s\S]{0,500}class="a-offscreen">\s*([^<]+)/i)?.[1] ??
+      html.match(/apexPriceToPay[\s\S]{0,500}class="a-offscreen">\s*([^<]+)/i)?.[1] ??
+      html.match(
+        /id="apex_desktop"[\s\S]{0,4000}class="a-price aok-align-center[\s\S]{0,400}class="a-offscreen">\s*([^<]+)/i,
+      )?.[1];
+    if (toPay) money = { ...money, ...parseMoney(decodeEntities(toPay)) };
   }
   if (!money.price) {
-    const display = html.match(/"displayPrice"\s*:\s*"([^"]+)"/)?.[1];
-    if (display) money = { ...money, ...parseMoney(decodeEntities(display)) };
+    const visible =
+      html.match(/id="(?:corePriceDisplay_desktop_feature_div|apex_desktop|ppd)"[\s\S]{0,12000}/i)?.[0] ??
+      "";
+    if (visible) money = { ...money, ...amazonVisibleMoney(visible) };
   }
   if (!money.price) {
     const whole = html.match(/class="a-price-whole">\s*([^<]+)/i)?.[1];
@@ -263,6 +308,10 @@ export function parseAmazon(
       const combined = frac ? `${whole.replace(/[^\d]/g, "")}.${frac.replace(/[^\d]/g, "")}` : whole;
       money = { ...money, ...parseMoney(decodeEntities(combined)) };
     }
+  }
+  if (!money.price) {
+    const display = html.match(/"displayPrice"\s*:\s*"([^"]+)"/)?.[1];
+    if (display) money = { ...money, ...parseMoney(decodeEntities(display)) };
   }
   if (!money.price) {
     for (const match of html.matchAll(/class="a-offscreen">\s*([^<]+)/gi)) {
@@ -415,9 +464,11 @@ export function parseItempropFromHtml(html: string): Partial<ProductDraft> {
 
 export function parseTargetFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
   if (!/(^|\.)target\.com$/i.test(pageUrl.hostname)) return {};
-  const title =
+  const titleRaw =
     html.match(/data-test=["']product-title["'][^>]*>\s*([^<]+)/i)?.[1] ??
     html.match(/itemprop=["']name["'][^>]*>\s*([^<]+)/i)?.[1];
+  const title = titleRaw ? decodeEntities(titleRaw.replace(/\s+/g, " ").trim()) : undefined;
+  if (title && /^(undefined|null|nan)$/i.test(title)) return {};
   const price = html.match(/data-test=["']product-price["'][^>]*>\s*([^<]+)/i)?.[1];
   const money = parseMoney(decodeEntities(price ?? ""));
   const image = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1];
@@ -435,12 +486,45 @@ export function parseTargetFromHtml(html: string, pageUrl: URL): Partial<Product
     ? decodeEntities(brandRaw.replace(/^shop all\s+/i, "").replace(/\s+/g, " ").trim())
     : undefined;
   return {
-    title: title ? decodeEntities(title.replace(/\s+/g, " ").trim()) : undefined,
+    title: title || undefined,
     description: description ? decodeEntities(description) : undefined,
     price: money.price,
-    currency: money.currency ?? "USD",
+    currency: money.price ? money.currency ?? "USD" : undefined,
     image_url: unescapeImageUrl(image),
     brand: brand || undefined,
+  };
+}
+
+export function parseBestBuyFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
+  if (!/(^|\.)bestbuy\.com$/i.test(pageUrl.hostname)) return {};
+  const titleRaw =
+    html.match(/class="sku-title"[^>]*>[\s\S]{0,200}?<h1[^>]*>\s*([^<]+)/i)?.[1] ??
+    html.match(/data-testid=["']product-title["'][^>]*>\s*([^<]+)/i)?.[1] ??
+    html.match(/property=["']og:title["'][^>]*content=["']([^"']+)/i)?.[1];
+  const title = titleRaw ? decodeEntities(titleRaw.replace(/\s+/g, " ").trim()) : undefined;
+  if (title && /^(undefined|null|nan)$/i.test(title)) return {};
+  const price =
+    html.match(/class="priceView-customer-price"[\s\S]{0,280}<span[^>]*>\s*([^<]+)/i)?.[1] ??
+    html.match(/"customerPrice"\s*:\s*"([0-9.]+)"/)?.[1];
+  const money = parseMoney(decodeEntities(price ?? ""));
+  const brand =
+    html.match(/"brand"\s*:\s*"((?:\\.|[^"\\]){2,60})"/)?.[1] ??
+    html.match(/itemprop=["']brand["'][^>]*content=["']([^"']+)/i)?.[1];
+  const description = (
+    html.match(/class="[^"]*product-description[^"]*"[^>]*>([\s\S]{20,2500})</i)?.[1] ??
+    html.match(/property=["']og:description["'][^>]*content=["']([^"']+)/i)?.[1]
+  )
+    ?.replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const image = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1];
+  return {
+    title: title || undefined,
+    description: description ? decodeEntities(description) : undefined,
+    price: money.price,
+    currency: money.price ? money.currency ?? "USD" : undefined,
+    image_url: unescapeImageUrl(image),
+    brand: brand ? unescapeJsonString(brand) : undefined,
   };
 }
 
@@ -599,14 +683,24 @@ export function parseUniqloFromHtml(html: string, pageUrl: URL): Partial<Product
   const title =
     html.match(/"name"\s*:\s*"(SUPIMA[^"\\]{0,80}|[^"\\]{8,80}T-Shirt)"/)?.[1] ??
     html.match(/property=["']og:title["'][^>]*content=["']([^"']+)/i)?.[1];
-  const description = html.match(/"shortDescription"\s*:\s*"((?:\\.|[^"\\]){12,400})"/)?.[1];
+  const shortDescription = html.match(/"shortDescription"\s*:\s*"((?:\\.|[^"\\]){12,400})"/)?.[1];
+  const longDescription = html.match(/"longDescription"\s*:\s*"((?:\\.|[^"\\]){20,})"/)?.[1];
+  const composition = html.match(/"composition"\s*:\s*"((?:\\.|[^"\\]){8,400})"/)?.[1];
+  const description = [longDescription, shortDescription, composition]
+    .filter(Boolean)
+    .map((part) => unescapeJsonString(part ?? ""))
+    .filter((part) => part && !/be the first to shop|new and special deals/i.test(part))
+    .filter((part, index, all) => all.indexOf(part) === index)
+    .join(" ");
   const priceBlock = html.match(/"prices"\s*:\s*\{\s*"base"\s*:\s*\{[\s\S]{0,240}/)?.[0] ?? "";
-  const price = priceBlock.match(/"value"\s*:\s*([0-9.]+)/)?.[1];
+  const priceRaw = priceBlock.match(/"value"\s*:\s*([0-9.]+)/)?.[1];
+  const amount = priceRaw ? Number.parseFloat(priceRaw) : Number.NaN;
+  const price = Number.isFinite(amount) && amount >= 2 ? priceRaw : undefined;
   const currency = priceBlock.match(/"code"\s*:\s*"([A-Z]{3})"/)?.[1];
   const image = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1];
   return {
     title: title ? unescapeJsonString(title) : undefined,
-    description: description ? unescapeJsonString(description) : undefined,
+    description: description || undefined,
     price: price || undefined,
     currency: currency || (price ? "USD" : undefined),
     image_url: unescapeImageUrl(image),
@@ -614,8 +708,144 @@ export function parseUniqloFromHtml(html: string, pageUrl: URL): Partial<Product
   };
 }
 
+export function parseNikeFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
+  if (!/(^|\.)nike\.com$/i.test(pageUrl.hostname)) return {};
+  const titleRaw =
+    html.match(/"fullTitle"\s*:\s*"((?:\\.|[^"\\]){6,160})"/)?.[1] ??
+    html.match(/property=["']og:title["'][^>]*content=["']([^"']+)/i)?.[1];
+  const title = titleRaw
+    ? unescapeJsonString(titleRaw).replace(/\s+\|\s+Nike.*$/i, "").replace(/\s+/g, " ").trim()
+    : undefined;
+  const productDescription = html.match(/"productDescription"\s*:\s*"((?:\\.|[^"\\]){20,})"/)?.[1];
+  const subtitle = html.match(/"subtitle"\s*:\s*"((?:\\.|[^"\\]){3,80})"/)?.[1];
+  const color = html.match(/"colorDescription"\s*:\s*"((?:\\.|[^"\\]){3,80})"/)?.[1];
+  const description = [
+    productDescription ? unescapeJsonString(productDescription) : "",
+    subtitle ? unescapeJsonString(subtitle) : "",
+    color ? `Color: ${unescapeJsonString(color)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const priceRaw = html.match(/"currentPrice"\s*:\s*([0-9]+(?:\.[0-9]+)?)/)?.[1];
+  const amount = priceRaw ? Number.parseFloat(priceRaw) : Number.NaN;
+  const image = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1];
+  return {
+    title: title || undefined,
+    description: description || undefined,
+    price: Number.isFinite(amount) && amount >= 2 ? String(amount) : undefined,
+    currency: Number.isFinite(amount) && amount >= 2 ? "USD" : undefined,
+    image_url: unescapeImageUrl(image),
+    brand: "Nike",
+  };
+}
+
+function uniqueShort(values: string[], max = 8): string[] {
+  const out: string[] = [];
+  for (const value of values) {
+    if (value && !out.includes(value)) out.push(value);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+export function parseAppleFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
+  if (!/(^|\.)apple\.com$/i.test(pageUrl.hostname)) return {};
+  if (/\/search\//i.test(pageUrl.pathname)) return {};
+  const titleRaw =
+    html.match(/property=["']og:title["'][^>]*content=["']([^"']+)/i)?.[1] ??
+    html.match(/<h1[^>]*>([\s\S]{0,120}?)<\/h1>/i)?.[1];
+  const title = titleRaw
+    ? decodeEntities(titleRaw.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim())
+        .replace(/\s+-\s+Apple\s*$/i, "")
+        .replace(/^Buy\s+/i, "")
+    : undefined;
+  const colors = uniqueShort(
+    [...html.matchAll(/class="dimensionColor">\s*([^<]+)/gi)].map((m) =>
+      decodeEntities(m[1].replace(/\s+/g, " ").trim()),
+    ),
+  );
+  const capacities = uniqueShort(
+    [...html.matchAll(/class="dimensionCapacity">([\s\S]{0,80}?)<\/span>/gi)]
+      .map((m) =>
+        decodeEntities(m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).replace(
+          /\s*Footnote.*$/i,
+          "",
+        ),
+      )
+      .map((value) => value.replace(/\s+/g, ""))
+      .filter((value) => /^\d+(GB|TB)$/i.test(value)),
+  );
+  const display = html.match(/(\d+(?:\.\d+)?-inch(?:\s+display)?)/i)?.[1];
+  const cameraControl = html.match(/Camera Control for [^<]{8,90}/)?.[0];
+  const action = html.match(/>(Action button(?:\s+for [^<]{8,70})?)</i)?.[1];
+  const parts: string[] = [];
+  if (display) {
+    parts.push(/display/i.test(display) ? `${display}.` : `${display} display.`);
+  }
+  if (capacities.length) parts.push(`Storage: ${capacities.join(", ")}.`);
+  if (colors.length) parts.push(`Colors: ${colors.join(", ")}.`);
+  if (cameraControl && !/^No\s/i.test(cameraControl)) {
+    parts.push(`${decodeEntities(cameraControl).replace(/\s+/g, " ").trim()}.`);
+  }
+  if (action && !/^No\s/i.test(action)) {
+    parts.push(`${decodeEntities(action).replace(/\s+/g, " ").trim()}.`);
+  }
+  const description = parts.join(" ").replace(/\s+/g, " ").trim();
+  return {
+    title: title || undefined,
+    description: description.length >= 20 ? description : undefined,
+    brand: "Apple",
+  };
+}
+
+export function parseIkeaFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
+  if (!/ikea\./i.test(pageUrl.hostname)) return {};
+  if (/\/cat\//i.test(pageUrl.pathname) || /\/rooms\//i.test(pageUrl.pathname)) return {};
+  const hero = html.match(/class="[^"]*pip-header-section__title--hero[^"]*"[^>]*>\s*([^<]+)/i)?.[1];
+  const aside = html.match(
+    /class="[^"]*pip-header-section__title--aside[^"]*"[^>]*>\s*([^<]+)/i,
+  )?.[1];
+  const title = [hero, aside]
+    .filter(Boolean)
+    .map((part) =>
+      decodeEntities((part ?? "").replace(/\s+/g, " ").trim()).replace(/(\d)\s+"$/g, "$1\""),
+    )
+    .filter(Boolean)
+    .join(" — ");
+  const integer =
+    html.match(/data-testid="(?:pip-)?price-integer"[^>]*>\s*([^<]+)/i)?.[1] ??
+    html.match(/class="[^"]*pip-temp-price__integer[^"]*"[^>]*>\s*([^<]+)/i)?.[1];
+  const decimal =
+    html.match(/data-testid="(?:pip-)?price-decimal"[^>]*>\s*([^<]+)/i)?.[1] ??
+    html.match(/class="[^"]*pip-temp-price__decimal[^"]*"[^>]*>\s*([^<]+)/i)?.[1];
+  const money = integer
+    ? parseMoney(
+        `${integer}${decimal ? `.${String(decimal).replace(/[^\d]/g, "")}` : ""}`,
+      )
+    : {};
+  const description = (
+    html.match(/data-testid="pip-product-details"[^>]*>([\s\S]{20,3000})/i)?.[1] ??
+    html.match(/class="[^"]*pip-product-details__description[^"]*"[^>]*>([\s\S]{20,3000})/i)?.[1]
+  )
+    ?.replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const image = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1];
+  return {
+    title: title || undefined,
+    description: description ? decodeEntities(description).slice(0, 2000) : undefined,
+    price: money.price,
+    currency: money.currency,
+    image_url: unescapeImageUrl(image),
+    brand: "IKEA",
+  };
+}
+
 export function parseHepsiburadaFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
   if (!/(^|\.)hepsiburada\.com$/i.test(pageUrl.hostname)) return {};
+  if (!/-(p|pm)-[A-Z0-9]+/i.test(pageUrl.pathname)) return {};
   const title =
     html.match(/"productName"\s*:\s*"((?:\\.|[^"\\])+)"/)?.[1] ??
     html.match(/id="product-name"[^>]*>\s*([^<]+)/i)?.[1] ??
@@ -626,8 +856,7 @@ export function parseHepsiburadaFromHtml(html: string, pageUrl: URL): Partial<Pr
     html.match(/"order_subtotal"\s*:\s*\[\s*"([0-9.]+)"/)?.[1];
   const brand =
     html.match(/"brandName"\s*:\s*"((?:\\.|[^"\\])+)"/)?.[1] ??
-    html.match(/itemprop="brand"[^>]*>\s*([^<]+)/i)?.[1] ??
-    html.match(/"order_store"\s*:\s*"((?:\\.|[^"\\])+)"/)?.[1];
+    html.match(/itemprop="brand"[^>]*>\s*([^<]+)/i)?.[1];
   const image =
     html.match(/property="og:image"[^>]*content="([^"]+)"/i)?.[1] ??
     html.match(/"mediaList"[\s\S]{0,400}"url"\s*:\s*"(https:[^"]+)"/)?.[1];

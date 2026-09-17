@@ -7,7 +7,7 @@ type ErrorStateProps = {
 };
 
 export function ErrorState({
-  title = "Could not generate posts",
+  title = "Could not finish that step",
   body = "Check the product link and try Generate again.",
   action,
 }: ErrorStateProps) {

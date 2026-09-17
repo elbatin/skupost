@@ -2,6 +2,8 @@ import { lookup as dnsLookup } from "node:dns";
 import { Agent, fetch as undiciFetch } from "undici";
 import { amazonProductUrl } from "./amazon-url";
 import { amazonContinueUrl, isAmazonContinueWall, isAmazonImageCaptcha } from "./amazon-wall";
+import { isHtmlBotWall } from "./bot-wall";
+import { isHandEntryHost } from "./hand-entry";
 import { ExtractError } from "./types";
 import {
   assertPublicHostname,
@@ -77,27 +79,33 @@ async function drain(response: Response): Promise<void> {
   }
 }
 
-const agent = new Agent({
-  connect: {
-    lookup(hostname, _options, callback) {
-      dnsLookup(hostname, { all: true, verbatim: true }, (err, addresses) => {
-        if (err) {
-          callback(err, [], 4);
-          return;
-        }
-        const list = (Array.isArray(addresses) ? addresses : []).filter((entry) => {
-          const ip = typeof entry === "string" ? entry : entry.address;
-          return Boolean(ip) && !isBlockedAddress(ip);
+function makeAgent(allowH2: boolean) {
+  return new Agent({
+    allowH2,
+    connect: {
+      lookup(hostname, _options, callback) {
+        dnsLookup(hostname, { all: true, verbatim: true }, (err, addresses) => {
+          if (err) {
+            callback(err, [], 4);
+            return;
+          }
+          const list = (Array.isArray(addresses) ? addresses : []).filter((entry) => {
+            const ip = typeof entry === "string" ? entry : entry.address;
+            return Boolean(ip) && !isBlockedAddress(ip);
+          });
+          if (list.length === 0) {
+            callback(new ExtractError("blocked_address"), [], 4);
+            return;
+          }
+          callback(null, list, 4);
         });
-        if (list.length === 0) {
-          callback(new ExtractError("blocked_address"), [], 4);
-          return;
-        }
-        callback(null, list, 4);
-      });
+      },
     },
-  },
-});
+  });
+}
+
+const agent = makeAgent(true);
+const h1Agent = makeAgent(false);
 
 function looksLikeHtml(bytes: Uint8Array): boolean {
   const head = new TextDecoder("utf-8").decode(bytes.slice(0, 1024)).trimStart().toLowerCase();
@@ -242,12 +250,14 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
   let current = canonicalizeProductUrl(parsePublicHttpUrl(rawUrl));
   await assertPublicHostname(current.hostname);
 
-  const deadline = AbortSignal.timeout(TIMEOUT_MS);
   const amazon = /(^|\.)amazon\./i.test(current.hostname);
+  const handEntry = isHandEntryHost(current.hostname);
+  const deadline = AbortSignal.timeout(handEntry ? 8_000 : TIMEOUT_MS);
   const profiles: HeaderProfile[] = amazon ? ["plain", "browser"] : ["browser"];
   let profileIndex = 0;
   const jar: CookieJar = new Map();
   let amazonHandshakeDone = false;
+  let useH1 = /(^|\.)walmart\.com$/i.test(current.hostname);
   if (amazon && /^(www\.)?amazon\.com$/i.test(current.hostname)) {
     try {
       await amazonUsZip(current, jar, AbortSignal.any([deadline, AbortSignal.timeout(5_000)]));
@@ -259,6 +269,7 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     await resolvePublicAddresses(current.hostname);
     const profile = profiles[profileIndex] ?? "browser";
+    const dispatcher = useH1 ? h1Agent : agent;
     let response: Response;
     try {
       response = (await undiciFetch(current, {
@@ -266,13 +277,20 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
         redirect: "manual",
         headers: requestHeaders(current, profile, jar),
         signal: deadline,
-        dispatcher: agent,
+        dispatcher,
       })) as unknown as Response;
     } catch (error) {
       if (error instanceof ExtractError) throw error;
-      if (deadline.aborted) throw new ExtractError("timeout");
+      const blocked = handEntry ? "blocked_by_site" : "timeout";
+      if (deadline.aborted) throw new ExtractError(blocked);
       const message = error instanceof Error ? `${error.message} ${String(error.cause ?? "")}` : "";
-      if (/timeout|aborted/i.test(message)) throw new ExtractError("timeout");
+      if (/timeout|aborted/i.test(message)) throw new ExtractError(blocked);
+      if (!useH1) {
+        if (handEntry) throw new ExtractError("blocked_by_site");
+        useH1 = true;
+        hop -= 1;
+        continue;
+      }
       if (/ERR_HTTP2_STREAM_ERROR|NGHTTP2_INTERNAL_ERROR|http2/i.test(message)) {
         throw new ExtractError("blocked_by_site");
       }
@@ -284,10 +302,14 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
       if (hop === MAX_REDIRECTS) throw new ExtractError("too_many_redirects");
       const location = response.headers.get("location");
       await drain(response);
-      if (!location) throw new ExtractError("fetch_failed");
-      current = canonicalizeProductUrl(
+      if (!location) throw new ExtractError(handEntry ? "blocked_by_site" : "fetch_failed");
+      const next = canonicalizeProductUrl(
         parsePublicHttpUrl(new URL(location, current).toString()),
       );
+      if (handEntry && (next.pathname === "/" || next.pathname === "")) {
+        throw new ExtractError("blocked_by_site");
+      }
+      current = next;
       await assertPublicHostname(current.hostname);
       continue;
     }
@@ -301,12 +323,27 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
       }
       throw new ExtractError("blocked_by_site");
     }
+    const type = mediaType(response.headers.get("content-type"));
+    const errorHtml =
+      (response.status === 404 || response.status === 410) &&
+      (type === "text/html" || type === "application/xhtml+xml" || type === "");
     if (!response.ok) {
+      if (errorHtml) {
+        let html = "";
+        try {
+          html = await response.text();
+        } catch {
+          throw new ExtractError("fetch_failed");
+        }
+        if (html.length > MAX_BYTES) html = html.slice(0, MAX_BYTES);
+        if (isHtmlBotWall(html) || isHandEntryHost(current.hostname)) {
+          throw new ExtractError("blocked_by_site");
+        }
+        throw new ExtractError("no_title");
+      }
       await drain(response);
       throw new ExtractError("fetch_failed");
     }
-
-    const type = mediaType(response.headers.get("content-type"));
     if (isRejectedMediaType(type)) {
       await drain(response);
       throw new ExtractError("unsupported_type");
@@ -340,7 +377,7 @@ export async function fetchHtml(rawUrl: string): Promise<{ html: string; finalUr
           redirect: "manual",
           headers: requestHeaders(continueUrl, profile, jar, current.href),
           signal: deadline,
-          dispatcher: agent,
+          dispatcher,
         })) as unknown as Response;
       } catch (error) {
         if (error instanceof ExtractError) throw error;

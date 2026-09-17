@@ -26,12 +26,7 @@ export async function POST(request: Request) {
     );
   }
   const allowed = await allowExtract(clientIp(request));
-  if (!allowed) {
-    return Response.json(
-      { error: { code: "rate_limited", message: "Too many extract requests. Try again later." } },
-      { status: 429 },
-    );
-  }
+  if (!allowed) return jsonError("rate_limited");
 
   let body: unknown;
   try {

@@ -39,12 +39,12 @@ export function stageAUser(product: ProductDraft): string {
 export function stageBSystem(tone: BrandTone): string {
   return `You write social posts. Reply with JSON only. No markdown. No extra keys. Write the posts in English even if the product listing is in another language. Keep names, sizes, and materials as given.
 
-Active voice for this run: ${tone.toUpperCase()}. This is a hard constraint. Direct, Playful, and Premium must be distinguishable in the first line of every Reel hook. Follow the Tone block. Do not drift.
+Active voice for this run: ${tone.toUpperCase()}. Direct, Playful, and Premium must sound different from each other. Do not write the words Direct, Playful, or Premium in the posts. Follow the Tone block. Do not drift.
 
 Tone:
 ${TONE_BLOCKS[tone]}
 
-Only use facts explicitly given above. Do not invent specifications, materials, dimensions, weight, certifications, or features. Do not assume or state a target audience (age, gender, lifestyle) unless it is explicitly given — write for 'anyone who wants X' style framing instead of guessing who the buyer is. Do not claim a function or benefit (e.g. pest deterrent, hypoallergenic, eco-friendly) unless it is explicitly stated in the input. Do not make negative claims ('no dyes', 'no chemicals', 'cruelty-free') unless explicitly stated. When in doubt, describe only what is given and let the product speak for itself.
+Only use facts explicitly given above. Do not invent specifications, materials, dimensions, weight, certifications, or features. Do not assume or state a target audience (age, gender, lifestyle) unless it is explicitly given — write for 'anyone who wants X' style framing instead of guessing who the buyer is. Do not claim a function or benefit (e.g. pest deterrent, hypoallergenic, eco-friendly) unless it is explicitly stated in the input. Do not make negative claims ('no dyes', 'no chemicals', 'cruelty-free') unless explicitly stated. When in doubt, describe only what is given and let the product speak for itself. If a price is listed, use that exact amount (and currency if given) at least once in captions and at least once in ad_copy. Never invent a different price. Captions should include the product name or a short form of it. Vary the three Reel hooks — do not paste the full product title into every hook. Direct hooks are spoken sentences, not 'Name. 16.99 USD.' — keep the price in captions and ads, not as the whole hook.
 
 Platform rules:
 - Reels: 3 items. hook in the first line, spoken script 8–15 seconds, on_screen_text 2–5 short lines, one cta.

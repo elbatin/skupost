@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { GeneratePostsButton, type GeneratePhase } from "@/components/ui/GeneratePostsButton";
@@ -21,8 +22,10 @@ import { LimitUpgradeAction } from "@/components/LimitUpgradeAction";
 import type { GenerationOutput } from "@/lib/ai/schema";
 import { GenerationCards } from "@/lib/generation-cards";
 import { amazonProductUrl } from "@/lib/extract/amazon-url";
+import { currencyFromHost } from "@/lib/extract/currency";
 import { EXTRACT_MESSAGES, type ExtractErrorCode, type ProductDraft } from "@/lib/extract/types";
-import { DRAFT_STORAGE_KEY } from "@/lib/claim/storage";
+import { isOpenHandEntryReason } from "@/lib/extract/hand-entry";
+import { DRAFT_STORAGE_KEY, DRAFT_URL_STORAGE_KEY } from "@/lib/claim/storage";
 import { createClient } from "@/lib/supabase/client";
 
 const emptyDraft: ProductDraft = {
@@ -44,51 +47,86 @@ export function GenerateForm({
   initialTone = "direct",
   signedIn = false,
   usage,
+  initialUrl = "",
+  initialReason = "",
 }: {
   initialTone?: BrandTone;
   signedIn?: boolean;
   usage?: ReactNode;
+  initialUrl?: string;
+  initialReason?: string;
 }) {
-  const [link, setLink] = useState("");
+  const [link, setLink] = useState(initialUrl);
   const [draft, setDraft] = useState<ProductDraft>(emptyDraft);
   const [tone, setTone] = useState<BrandTone>(initialTone);
   const [extracting, setExtracting] = useState(false);
   const [phase, setPhase] = useState<GeneratePhase>("idle");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() =>
+    isOpenHandEntryReason(initialReason) ? EXTRACT_MESSAGES[initialReason] : null,
+  );
+  const [errorCode, setErrorCode] = useState<string | null>(() =>
+    isOpenHandEntryReason(initialReason) ? initialReason : null,
+  );
   const [limitKind, setLimitKind] = useState<LimitKind | null>(null);
   const [upgrade, setUpgrade] = useState<LimitUpgrade | null>(null);
   const [posts, setPosts] = useState<GenerationOutput | null>(null);
   const [generationId, setGenerationId] = useState<string | null>(null);
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(
+    isOpenHandEntryReason(initialReason) ||
+      initialReason === "thin_listing" ||
+      initialReason === "hand_entry",
+  );
   const [authed, setAuthed] = useState(signedIn);
   const resultsRef = useRef<HTMLDivElement>(null);
   const voiceRef = useRef<HTMLDivElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
+  const skipAutoFill = useRef(false);
+  const autoFillRan = useRef(false);
 
   useEffect(() => {
     setAuthed(signedIn);
   }, [signedIn]);
 
   useEffect(() => {
+    let fromDraft = false;
     try {
       const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as Partial<ProductDraft>;
-      if (!parsed.title?.trim()) return;
-      setDraft({
-        title: parsed.title.trim(),
-        description: parsed.description?.trim() || null,
-        price: parsed.price?.trim() || null,
-        currency: parsed.currency?.trim() || null,
-        image_url: parsed.image_url?.trim() || null,
-        brand: parsed.brand?.trim() || null,
-      });
-      setDetailsOpen(true);
-      sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<ProductDraft> & { url?: string };
+        if (parsed.title?.trim()) {
+          fromDraft = true;
+          skipAutoFill.current = true;
+          setDraft({
+            title: parsed.title.trim(),
+            description: parsed.description?.trim() || null,
+            price: parsed.price?.trim() || null,
+            currency: parsed.currency?.trim() || null,
+            image_url: parsed.image_url?.trim() || null,
+            brand: parsed.brand?.trim() || null,
+          });
+          if (parsed.url?.trim() && !initialUrl) setLink(parsed.url.trim());
+          setDetailsOpen(true);
+          sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+        }
+      }
     } catch {
       /* ignore */
     }
-  }, []);
+    if (!fromDraft) {
+      try {
+        const storedUrl = sessionStorage.getItem(DRAFT_URL_STORAGE_KEY);
+        if (storedUrl?.trim() && !initialUrl) setLink(storedUrl.trim());
+        sessionStorage.removeItem(DRAFT_URL_STORAGE_KEY);
+      } catch {
+        /* ignore */
+      }
+    }
+    if (isOpenHandEntryReason(initialReason) || initialReason === "hand_entry") {
+      skipAutoFill.current = true;
+      if (fromDraft) setDetailsOpen(true);
+      else openHandEntry("title");
+    }
+  }, [initialReason, initialUrl]);
 
   useEffect(() => {
     if (signedIn) return;
@@ -104,6 +142,31 @@ export function GenerateForm({
     return () => subscription.unsubscribe();
   }, [signedIn]);
 
+  function persistDraft(product: ProductDraft, urlOverride?: string) {
+    try {
+      const storedUrl = (urlOverride ?? link).trim();
+      if (storedUrl) sessionStorage.setItem(DRAFT_URL_STORAGE_KEY, storedUrl);
+      if (!product.title.trim()) {
+        sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+        return;
+      }
+      sessionStorage.setItem(
+        DRAFT_STORAGE_KEY,
+        JSON.stringify({
+          title: product.title.trim(),
+          description: product.description?.trim() || null,
+          price: product.price?.trim() || null,
+          currency: product.currency?.trim() || null,
+          image_url: product.image_url?.trim() || null,
+          brand: product.brand?.trim() || null,
+          url: storedUrl || undefined,
+        }),
+      );
+    } catch {
+      /* ignore quota */
+    }
+  }
+
   function setField<K extends keyof ProductDraft>(key: K, value: string) {
     setDraft((current) => ({
       ...current,
@@ -116,17 +179,48 @@ export function GenerateForm({
     setUpgrade(null);
   }
 
-  async function onFillFromLink(event: FormEvent) {
-    event.preventDefault();
+  function openHandEntry(focus: "title" | "description" = "title") {
+    setDetailsOpen(true);
+    window.setTimeout(() => {
+      if (focus === "title") {
+        const name = document.getElementById("title");
+        if (name instanceof HTMLInputElement) {
+          name.focus();
+          name.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
+      }
+      descriptionRef.current?.focus();
+      descriptionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 50);
+  }
+
+  async function fillFromLink(rawUrl: string) {
     setError(null);
+    setErrorCode(null);
     clearLimit();
-    const amazon = amazonProductUrl(link);
-    if (amazon?.searchOnly) {
-      setError(EXTRACT_MESSAGES.no_title);
+    if (!rawUrl.trim()) {
+      persistDraft(emptyDraft);
+      setError(EXTRACT_MESSAGES.invalid_url);
+      setErrorCode("invalid_url");
+      openHandEntry("title");
       return;
     }
-    const extractUrl = amazon && !amazon.searchOnly ? amazon.href : link;
-    if (amazon && extractUrl !== link) setLink(extractUrl);
+    const amazon = amazonProductUrl(rawUrl);
+    const extractUrl = amazon && !amazon.searchOnly ? amazon.href : rawUrl;
+    if (amazon && extractUrl !== rawUrl) setLink(extractUrl);
+    try {
+      sessionStorage.setItem(DRAFT_URL_STORAGE_KEY, extractUrl);
+    } catch {
+      /* ignore quota */
+    }
+    if (amazon?.searchOnly) {
+      persistDraft(emptyDraft, extractUrl);
+      setError(EXTRACT_MESSAGES.no_title);
+      setErrorCode("no_title");
+      openHandEntry("title");
+      return;
+    }
     setExtracting(true);
     try {
       const response = await fetch("/api/extract", {
@@ -136,7 +230,10 @@ export function GenerateForm({
         body: JSON.stringify({ url: extractUrl }),
       });
       if (response.status === 429) {
+        persistDraft(emptyDraft, extractUrl);
         setError(EXTRACT_MESSAGES.rate_limited);
+        setErrorCode("rate_limited");
+        openHandEntry("title");
         return;
       }
       const raw = await response.text();
@@ -148,28 +245,28 @@ export function GenerateForm({
         try {
           payload = JSON.parse(raw) as typeof payload;
         } catch {
+          persistDraft(emptyDraft, extractUrl);
+          openHandEntry("title");
           setError(EXTRACT_MESSAGES.fetch_failed);
+          setErrorCode("fetch_failed");
           return;
         }
       }
       if (!response.ok || !payload.product) {
-        const code = payload.error?.code;
-        if (
-          code === "blocked_by_site" ||
-          code === "no_title" ||
-          code === "fetch_failed" ||
-          code === "timeout"
-        ) {
-          setDetailsOpen(true);
-          window.setTimeout(() => {
-            descriptionRef.current?.focus();
-            descriptionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-          }, 50);
-        }
-        setError(payload.error?.message ?? EXTRACT_MESSAGES.fetch_failed);
+        persistDraft(emptyDraft, extractUrl);
+        const rawCode = payload.error?.code;
+        const code = rawCode === "csrf" ? "fetch_failed" : (rawCode ?? "fetch_failed");
+        openHandEntry("title");
+        setError(
+          rawCode === "csrf"
+            ? EXTRACT_MESSAGES.fetch_failed
+            : (payload.error?.message ?? EXTRACT_MESSAGES.fetch_failed),
+        );
+        setErrorCode(isOpenHandEntryReason(code) ? code : "fetch_failed");
         return;
       }
       setDraft(payload.product);
+      persistDraft(payload.product, extractUrl);
       const filled =
         Boolean(payload.product.title?.trim()) &&
         Boolean(payload.product.description?.trim() || payload.product.price?.trim());
@@ -184,27 +281,63 @@ export function GenerateForm({
         }
       }, 50);
     } catch {
+      persistDraft(emptyDraft, extractUrl);
+      openHandEntry("title");
       setError(EXTRACT_MESSAGES.fetch_failed);
+      setErrorCode("fetch_failed");
     } finally {
       setExtracting(false);
     }
   }
 
+  async function onFillFromLink(event: FormEvent) {
+    event.preventDefault();
+    await fillFromLink(link);
+  }
+
+  useEffect(() => {
+    if (autoFillRan.current || skipAutoFill.current || !initialUrl) return;
+    if (isOpenHandEntryReason(initialReason) || initialReason === "hand_entry") {
+      return;
+    }
+    autoFillRan.current = true;
+    void fillFromLink(initialUrl);
+  }, [initialUrl, initialReason]);
+
   async function onGeneratePosts() {
     if (!draft.title.trim()) {
       setError(GENERATE_MESSAGES.missing_name);
+      setErrorCode("missing_name");
       setDetailsOpen(true);
       return;
     }
+    let inferredCurrency: string | null = null;
+    if (draft.price?.trim() && !draft.currency?.trim()) {
+      try {
+        inferredCurrency = currencyFromHost(new URL(link.trim()).hostname) ?? "USD";
+      } catch {
+        inferredCurrency = "USD";
+      }
+    }
+    const product: ProductDraft = {
+      ...draft,
+      title: draft.title.trim(),
+      currency: inferredCurrency ?? draft.currency,
+    };
+    if (product.currency !== draft.currency) {
+      setDraft(product);
+    }
+    persistDraft(product);
     setPhase("writing");
     setError(null);
+    setErrorCode(null);
     clearLimit();
     try {
       const response = await fetch("/api/generate", {
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ product: draft, tone }),
+        body: JSON.stringify({ product, tone }),
       });
       const raw = await response.text();
       let payload: {
@@ -221,32 +354,54 @@ export function GenerateForm({
         try {
           payload = JSON.parse(raw) as typeof payload;
         } catch {
+          persistDraft(product);
           setError(GENERATE_MESSAGES.provider_error);
+          setErrorCode("provider_error");
           setPhase("idle");
           return;
         }
       }
       if (payload.error?.code === "limit_reached") {
+        persistDraft(product);
         const kind = parseLimitKind(payload.error.kind) ?? "free";
         setLimitKind(kind);
         setUpgrade(payload.error.upgrade ?? LIMIT_UPGRADE[kind]);
         setError(payload.error.message ?? LIMIT_MESSAGES[kind]);
+        setErrorCode("limit_reached");
+        setPhase("idle");
+        return;
+      }
+      if (payload.error?.code === "demo_limit" || payload.error?.code === "demo_unavailable") {
+        persistDraft(product);
+        setError(payload.error.message ?? GENERATE_MESSAGES[payload.error.code]);
+        setErrorCode(payload.error.code);
         setPhase("idle");
         return;
       }
       if (response.status === 429) {
+        persistDraft(product);
         setError(GENERATE_MESSAGES.rate_limited);
+        setErrorCode("rate_limited");
         setPhase("idle");
         return;
       }
       if (!response.ok || !payload.posts) {
-        const code = payload.error?.code;
+        persistDraft(product);
+        const code = payload.error?.code === "csrf" ? "provider_error" : payload.error?.code;
         setError(
-          payload.error?.message ??
-            (code === "timeout" ? GENERATE_MESSAGES.timeout : GENERATE_MESSAGES.provider_error),
+          payload.error?.code === "csrf"
+            ? GENERATE_MESSAGES.provider_error
+            : payload.error?.message ??
+              (code === "timeout" ? GENERATE_MESSAGES.timeout : GENERATE_MESSAGES.provider_error),
         );
+        setErrorCode(code ?? "provider_error");
         setPhase("idle");
         return;
+      }
+      try {
+        sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch {
+        /* ignore */
       }
       setPosts(payload.posts);
       setGenerationId(payload.generationId ?? null);
@@ -256,7 +411,9 @@ export function GenerateForm({
         resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 50);
     } catch {
+      persistDraft(product);
       setError(GENERATE_MESSAGES.provider_error);
+      setErrorCode("provider_error");
       setPhase("idle");
     }
   }
@@ -286,9 +443,29 @@ export function GenerateForm({
 
       {error ? (
         <ErrorState
-          title={limitKind ? "Generation limit reached" : "Could not finish that step"}
+          title={
+            limitKind
+              ? "Generation limit reached"
+              : errorCode === "demo_limit" || errorCode === "demo_unavailable"
+                ? "Log in to keep generating"
+                : isOpenHandEntryReason(errorCode) &&
+                    error === EXTRACT_MESSAGES[errorCode]
+                  ? "Enter the product by hand"
+                  : "Could not finish that step"
+          }
           body={error}
-          action={upgrade ? <LimitUpgradeAction upgrade={upgrade} /> : undefined}
+          action={
+            upgrade ? (
+              <LimitUpgradeAction upgrade={upgrade} />
+            ) : errorCode === "demo_limit" || errorCode === "demo_unavailable" ? (
+              <Link
+                href="/login?next=/generate"
+                className="inline-flex w-fit rounded-md border border-border-subtle px-space-4 py-space-2 text-body font-semibold"
+              >
+                Log in
+              </Link>
+            ) : undefined
+          }
         />
       ) : null}
 
@@ -385,6 +562,7 @@ export function GenerateForm({
               label="Currency"
               value={draft.currency ?? ""}
               onChange={(event) => setField("currency", event.target.value)}
+              placeholder="USD"
             />
             <Input
               id="image_url"

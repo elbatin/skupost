@@ -20,7 +20,7 @@ export function ShowcasePreview() {
           {SHOWCASE_PRODUCT}
         </h2>
         <p className="mt-space-2 text-small">
-          Example week. Your run uses the listing you paste — Amazon, Shopify, Walmart, and other public product pages.
+          Example week. Your run uses the listing you paste — Amazon, Shopify, IKEA, and other public product pages.
         </p>
       </div>
       <div className="flex flex-col gap-space-5 text-left">
