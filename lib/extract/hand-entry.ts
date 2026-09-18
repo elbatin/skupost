@@ -1,9 +1,11 @@
+import type { ExtractErrorCode } from "./types";
+
 export function isHandEntryHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
   return (
-    /(^|\.)(walmart|etsy|ebay|target|bestbuy|wayfair|newegg|adidas|sephora|nordstrom|macys|homedepot|patagonia|costco|zara|asos|rei|hm|shein|aliexpress|lululemon)\.com$/.test(
+    /(^|\.)(walmart|etsy|ebay|target|bestbuy|wayfair|newegg|adidas|sephora|nordstrom|macys|homedepot|patagonia|costco|zara|asos|rei|hm|shein|aliexpress|lululemon|gymshark)\.com$/.test(
       host,
-    ) || /(^|\.)(trendyol|shein|aliexpress)\./.test(host)
+    ) || /(^|\.)(trendyol|shein|aliexpress|hepsiburada)\./.test(host)
   );
 }
 
@@ -26,4 +28,11 @@ export function isOpenHandEntryReason(
   reason: string | null | undefined,
 ): reason is OpenHandEntryReason {
   return Boolean(reason && (OPEN_HAND_ENTRY_REASONS as readonly string[]).includes(reason));
+}
+
+export function extractFailureCode(
+  hostname: string,
+  fallback: ExtractErrorCode = "no_title",
+): ExtractErrorCode {
+  return isHandEntryHost(hostname) ? "blocked_by_site" : fallback;
 }

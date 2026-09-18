@@ -92,7 +92,9 @@ export function GenerateForm({
       const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<ProductDraft> & { url?: string };
-        if (parsed.title?.trim()) {
+        const storedUrl = parsed.url?.trim() || "";
+        const sameProduct = !initialUrl || storedUrl === initialUrl;
+        if (parsed.title?.trim() && sameProduct) {
           fromDraft = true;
           skipAutoFill.current = true;
           setDraft({
@@ -105,8 +107,8 @@ export function GenerateForm({
           });
           if (parsed.url?.trim() && !initialUrl) setLink(parsed.url.trim());
           setDetailsOpen(true);
-          sessionStorage.removeItem(DRAFT_STORAGE_KEY);
         }
+        sessionStorage.removeItem(DRAFT_STORAGE_KEY);
       }
     } catch {
       /* ignore */
@@ -269,7 +271,8 @@ export function GenerateForm({
       const filled =
         Boolean(payload.product.title?.trim()) &&
         Boolean(payload.product.description?.trim() || payload.product.price?.trim());
-      const thin = (payload.product.description?.trim().length ?? 0) < 80;
+      const descLen = payload.product.description?.trim().length ?? 0;
+      const thin = descLen < 24 && !payload.product.price?.trim();
       setDetailsOpen(!filled || thin);
       window.setTimeout(() => {
         if (thin) {
@@ -403,11 +406,7 @@ export function GenerateForm({
         setPhase("idle");
         return;
       }
-      try {
-        sessionStorage.removeItem(DRAFT_STORAGE_KEY);
-      } catch {
-        /* ignore */
-      }
+      persistDraft(product);
       setPosts(payload.posts);
       setGenerationId(payload.generationId ?? null);
       setPhase("done");
@@ -427,7 +426,9 @@ export function GenerateForm({
     ? `Ready: ${draft.title.trim()}`
     : "Fill from a link, or enter the product name by hand.";
   const thinInput =
-    Boolean(draft.title.trim()) && (draft.description?.trim().length ?? 0) < 80;
+    Boolean(draft.title.trim()) &&
+    (draft.description?.trim().length ?? 0) < 24 &&
+    !draft.price?.trim();
   const skipFill = errorCode === "blocked_by_site";
 
   return (

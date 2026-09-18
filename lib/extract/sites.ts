@@ -21,6 +21,20 @@ function isJunkImageUrl(url: string): boolean {
   return false;
 }
 
+function stripBrokenMarkup(text: string): string {
+  return text
+    .replace(
+      /<\/?(?:span|div|p|br|b|i|em|strong|ul|ol|li|a|h[1-6]|section|article|table|tr|td|th|font|img)\b[^>]*>/gi,
+      " ",
+    )
+    .replace(
+      /<\/?(?:span|div|p|br|b|i|em|strong|ul|ol|li|a|h[1-6]|section|article|table|tr|td|th|font|img)\b/gi,
+      " ",
+    )
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function firstRealImage(candidates: Array<string | undefined>): string | undefined {
   const usable: string[] = [];
   for (const candidate of candidates) {
@@ -108,10 +122,29 @@ function amazonVisibleMoney(block: string): { price?: string; currency?: string 
   return {};
 }
 
-function amazonHost(hostname: string): boolean {
+export function amazonListingUnavailable(html: string): boolean {
+  if (/id="outOfStock"/i.test(html)) return true;
+  const avail = html.match(/id="availability"[\s\S]{0,2000}/i)?.[0] ?? "";
+  return /currently unavailable|unavailable from these sellers|will be back in stock/i.test(avail);
+}
+
+export function amazonHost(hostname: string): boolean {
   return /(^|\.)amazon\.(com|com\.tr|co\.uk|de|fr|it|es|ca|com\.mx|com\.au|co\.jp|in|ae|sa|nl|se|pl|eg|sg|com\.be|com\.br)$/i.test(
     hostname,
   );
+}
+
+export function dropUnavailableAmazonFallbackPrice(
+  html: string,
+  pageUrl: URL,
+  amazonDraft: Partial<ProductDraft>,
+  merged: Partial<ProductDraft>,
+): void {
+  if (!amazonHost(pageUrl.hostname) || !amazonListingUnavailable(html) || amazonDraft.price) {
+    return;
+  }
+  merged.price = undefined;
+  merged.currency = undefined;
 }
 
 function listItemTexts(block: string): string[] {
@@ -155,6 +188,17 @@ export function parseAmazon(
     const alt = html.match(/id="title"[^>]*>\s*([^<]{8,120})/i)?.[1];
     const cleaned = alt ? decodeEntities(alt.replace(/\s+/g, " ").trim()) : "";
     if (cleaned && !/^amazon/i.test(cleaned)) title = cleaned;
+  }
+  if (!title) {
+    const jsonTitle =
+      html.match(/"itemName"\s*:\s*"((?:\\.|[^"\\])+)"/)?.[1] ??
+      html.match(/"productTitle"\s*:\s*"((?:\\.|[^"\\])+)"/)?.[1];
+    const cleaned = jsonTitle ? unescapeJsonString(jsonTitle) : "";
+    if (cleaned && !/^amazon/i.test(cleaned)) title = cleaned;
+  }
+  if (title && title.length > 100) {
+    const dash = title.indexOf(" - ");
+    if (dash >= 24 && dash <= 72) title = title.slice(0, dash).trim();
   }
 
   const bulletBlock = html.match(/id="feature-bullets"[\s\S]{0,20000}/i)?.[0] ?? "";
@@ -216,10 +260,17 @@ export function parseAmazon(
       .replace(/\s+/g, " ")
       .trim(),
   ).slice(0, 400);
-  const description =
+  let description =
     [...new Set([...bullets, ...overviewRows.slice(0, 12), ...detailRows.slice(0, 8), ...factRows.slice(0, 10), ...twisterRows.slice(0, 6), longText, warnText].filter(Boolean))]
       .join(" ")
       .trim() || undefined;
+  if (!description) {
+    const jsonDesc =
+      html.match(/"productDescription"\s*:\s*"((?:\\.|[^"\\]){40,})"/)?.[1] ??
+      html.match(/"featureBullets"\s*:\s*"((?:\\.|[^"\\]){40,})"/)?.[1];
+    if (jsonDesc) description = unescapeJsonString(jsonDesc).slice(0, 2000) || undefined;
+  }
+  if (description) description = stripBrokenMarkup(description) || undefined;
 
   const visitBrand = html.match(/Visit the\s+([^<]{2,80}?)\s+Store/i)?.[1];
   const storeHref = html.match(/href="\/stores\/(?!page\b)([^/?"]+)/i)?.[1];
@@ -246,6 +297,20 @@ export function parseAmazon(
   if (!brand) {
     const browse = html.match(/field-lbr_brands_browse-bin=([^"&]+)/i)?.[1];
     if (browse) brand = decodeEntities(decodeURIComponent(browse.replace(/\+/g, " ")).replace(/\s+/g, " ").trim());
+  }
+  if (!brand) {
+    const byline = html.match(/id="bylineInfo"[^>]*>\s*([^<]+)/i)?.[1];
+    if (byline) {
+      brand = decodeEntities(byline.replace(/\s+/g, " ").trim())
+        .replace(/’u ziyaret edin/gi, "")
+        .replace(/^(visit the|brand:|marka:|marque\s*:|marca:)\s*/i, "")
+        .replace(/\s+store$/i, "")
+        .trim();
+      if (/^(page|stores)$/i.test(brand)) brand = "";
+    }
+  }
+  if (/^amazon\s+(echo|alexa|kindle|fire)\b/i.test(brand) || /echo\s*&\s*alexa/i.test(brand)) {
+    brand = "";
   }
 
   let money: { price?: string; currency?: string } = {};
@@ -295,13 +360,13 @@ export function parseAmazon(
       )?.[1];
     if (toPay) money = { ...money, ...parseMoney(decodeEntities(toPay)) };
   }
-  if (!money.price) {
+  if (!money.price && !amazonListingUnavailable(html)) {
     const visible =
       html.match(/id="(?:corePriceDisplay_desktop_feature_div|apex_desktop|ppd)"[\s\S]{0,12000}/i)?.[0] ??
       "";
     if (visible) money = { ...money, ...amazonVisibleMoney(visible) };
   }
-  if (!money.price) {
+  if (!money.price && !amazonListingUnavailable(html)) {
     const whole = html.match(/class="a-price-whole">\s*([^<]+)/i)?.[1];
     const frac = html.match(/class="a-price-fraction">\s*([^<]+)/i)?.[1];
     if (whole) {
@@ -309,11 +374,11 @@ export function parseAmazon(
       money = { ...money, ...parseMoney(decodeEntities(combined)) };
     }
   }
-  if (!money.price) {
+  if (!money.price && !amazonListingUnavailable(html)) {
     const display = html.match(/"displayPrice"\s*:\s*"([^"]+)"/)?.[1];
     if (display) money = { ...money, ...parseMoney(decodeEntities(display)) };
   }
-  if (!money.price) {
+  if (!money.price && !amazonListingUnavailable(html)) {
     for (const match of html.matchAll(/class="a-offscreen">\s*([^<]+)/gi)) {
       const next = parseMoney(decodeEntities(match[1]));
       if (next.price) {
@@ -321,6 +386,10 @@ export function parseAmazon(
         break;
       }
     }
+  }
+  if (!money.price && !amazonListingUnavailable(html)) {
+    const jsonAmount = html.match(/"priceAmount"\s*:\s*([0-9]+(?:\.[0-9]+)?)/)?.[1];
+    if (jsonAmount) money = { ...money, ...parseMoney(jsonAmount) };
   }
   if (!money.currency) {
     const code = html.match(/"currencyCode"\s*:\s*"([A-Z]{3})"/)?.[1];
@@ -731,11 +800,18 @@ export function parseNikeFromHtml(html: string, pageUrl: URL): Partial<ProductDr
   const priceRaw = html.match(/"currentPrice"\s*:\s*([0-9]+(?:\.[0-9]+)?)/)?.[1];
   const amount = priceRaw ? Number.parseFloat(priceRaw) : Number.NaN;
   const image = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1];
+  const pathLocale = pageUrl.pathname.match(/^\/([a-z]{2})(?:\/|$)/i)?.[1]?.toLowerCase();
+  const nikeCurrency =
+    pathLocale === "gb"
+      ? "GBP"
+      : pathLocale && ["fr", "de", "it", "es", "nl"].includes(pathLocale)
+        ? "EUR"
+        : "USD";
   return {
     title: title || undefined,
     description: description || undefined,
-    price: Number.isFinite(amount) && amount >= 2 ? String(amount) : undefined,
-    currency: Number.isFinite(amount) && amount >= 2 ? "USD" : undefined,
+    price: Number.isFinite(amount) && amount > 0 ? String(amount) : undefined,
+    currency: Number.isFinite(amount) && amount > 0 ? nikeCurrency : undefined,
     image_url: unescapeImageUrl(image),
     brand: "Nike",
   };
@@ -825,11 +901,54 @@ export function parseIkeaFromHtml(html: string, pageUrl: URL): Partial<ProductDr
         `${integer}${decimal ? `.${String(decimal).replace(/[^\d]/g, "")}` : ""}`,
       )
     : {};
-  const description = (
+  const jsonDescs = [
+    ...html.matchAll(/"description"\s*:\s*"((?:\\.|[^"\\]){40,1200})"/g),
+  ]
+    .map((m) => unescapeJsonString(m[1] ?? ""))
+    .filter(
+      (text) =>
+        text &&
+        /max load|recycle|sold separately|easy to assemble|combines with|matches /i.test(text) &&
+        !/\$5 off|product reward|bold lamp/i.test(text),
+    );
+  const details = (
     html.match(/data-testid="pip-product-details"[^>]*>([\s\S]{20,3000})/i)?.[1] ??
-    html.match(/class="[^"]*pip-product-details__description[^"]*"[^>]*>([\s\S]{20,3000})/i)?.[1]
+    html.match(/class="[^"]*pip-product-details__description[^"]*"[^>]*>([\s\S]{20,3000})/i)?.[1] ??
+    jsonDescs[0]
   )
     ?.replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(
+      /\bthe design of this .+? makes it easy to use for various needs and to match with other furnishings in your home\.?\s*/i,
+      "",
+    )
+    .replace(/\beasy to use for various needs\b/gi, "")
+    .replace(/\balso matches well with other (?:furnishings|items|products)[^.]{0,80}\.?\s*/gi, "")
+    .replace(/\bmay be combined with other products in the /gi, "Combines with other ")
+    .replace(/\balso matches well with /gi, "Matches ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const measureBlock = html.match(/pipf-measurements-tab__measurement-list[\s\S]{0,4000}/i)?.[0] ?? "";
+  const measures = [
+    ...measureBlock.matchAll(
+      /pipf-measurements-tab__measurement-name[^>]*>\s*([^<]{2,40})<\/[^>]+>\s*<[^>]*pipf-measurements-tab__measurement-value[^>]*>\s*([^<]{1,40})/gi,
+    ),
+  ]
+    .map((m) => `${decodeEntities(m[1].replace(/\s+/g, " ").trim())}: ${decodeEntities(m[2].replace(/\s+/g, " ").trim())}`)
+    .filter((row) => /width|length|height|weight|diameter|thickness|max load/i.test(row));
+  const materialBlock =
+    html.match(/pipf-product-details__material[\s\S]{0,4000}/i)?.[0] ??
+    html.match(/Materials?[\s\S]{0,1500}particleboard[\s\S]{0,800}/i)?.[0] ??
+    "";
+  const materials = [
+    ...(materialBlock || html).matchAll(/\b(particleboard|paper foil|fibreboard|solid wood|tempered glass)\b/gi),
+  ]
+    .map((m) => m[1].toLowerCase())
+    .filter((item, index, all) => all.indexOf(item) === index)
+    .slice(0, 4);
+  const description = [details, measures.slice(0, 6).join(". "), materials.length ? `Materials: ${materials.join(", ")}.` : ""]
+    .filter(Boolean)
+    .join(" ")
     .replace(/\s+/g, " ")
     .trim();
   const image = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1];

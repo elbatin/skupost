@@ -18,15 +18,19 @@ import {
   parseIkeaFromHtml,
   parseNikeFromHtml,
   parseAppleFromHtml,
+  dropUnavailableAmazonFallbackPrice,
 } from "../lib/extract/sites.ts";
 import { isLostProductPage } from "../lib/extract/lost-page.ts";
 import { isHtmlBotWall } from "../lib/extract/bot-wall.ts";
-import { isHandEntryHost, isOpenHandEntryReason } from "../lib/extract/hand-entry.ts";
+import { isHandEntryHost, isOpenHandEntryReason, extractFailureCode } from "../lib/extract/hand-entry.ts";
 import { currencyFromHost, formatShopPrice, pickUniqloAmount } from "../lib/extract/currency.ts";
 import { parseJsonLdFromHtml } from "../lib/extract/json-ld.ts";
 import { parseOpenGraphFromHtml } from "../lib/extract/open-graph.ts";
 import { amazonProductUrl } from "../lib/extract/amazon-url.ts";
 import { amazonContinueUrl, isAmazonContinueWall } from "../lib/extract/amazon-wall.ts";
+import { shopifyHandleFromHtml, shopifyProductHandle } from "../lib/extract/shopify-handle.ts";
+import { listingParrot, salvageListingParrot } from "../lib/ai/listing-parrot.ts";
+import { loginHref, safeNextPath } from "../lib/auth/safe-next.ts";
 
 function cleanProductTitle(raw) {
   let title = raw.replace(/\s+/g, " ").trim();
@@ -55,6 +59,9 @@ function isJunkProductTitle(title) {
   if (/ve fiyatlar/i.test(t)) return true;
   if (/elbiseler 20\d{2}/i.test(t)) return true;
   if (/addtocol?cart sticky|3grid addtocart/i.test(t)) return true;
+  if (/allbirds:?\s*sustainable/i.test(t)) return true;
+  if (/shop sustainable footwear/i.test(t)) return true;
+  if (/^men'?s shoes$/i.test(t)) return true;
   return false;
 }
 
@@ -76,6 +83,35 @@ assert.equal(amazon.price, "189");
 assert.equal(amazon.currency, "TRY");
 assert.equal(amazon.brand, "Orret Home");
 assert.match(amazon.description ?? "", /İnce Tasarım/);
+
+const amazonJsonOnly = parseAmazon(
+  null,
+  `"itemName":"Orret Home Plastic Hangers" "priceAmount":42.5 "productDescription":"Slim plastic hangers for shirts and coats in a 20-pack for the closet."`,
+  new URL("https://www.amazon.com/dp/B0D3HLNGT8"),
+);
+assert.equal(amazonJsonOnly.title, "Orret Home Plastic Hangers");
+assert.equal(amazonJsonOnly.price, "42.5");
+assert.equal(amazonJsonOnly.currency, "USD");
+assert.match(amazonJsonOnly.description ?? "", /Slim plastic hangers/);
+
+const amazonSpanJunk = parseAmazon(
+  null,
+  `"itemName":"Echo Dot" "priceAmount":79.99 "featureBullets":"Play music from Spotify. <span Alexa is happy to help. Keep your home comfortable with compatible devices."`,
+  new URL("https://www.amazon.com/dp/B09B8V1LZ3"),
+);
+assert.equal(/<span/i.test(amazonSpanJunk.description ?? ""), false);
+assert.match(amazonSpanJunk.description ?? "", /Alexa is happy to help/);
+
+const amazonLongTitle = parseAmazon(
+  null,
+  `<span id="productTitle">Amazon Echo Dot (newest model) - Vibrant sounding speaker, Designed for Alexa+, Great for bedrooms, dining rooms and offices, Charcoal</span>
+<a id="bylineInfo">Visit the Amazon Echo & Alexa Store</a>
+<span class="a-offscreen">$79.99</span>`,
+  new URL("https://www.amazon.com/dp/B09B8V1LZ3"),
+);
+assert.equal(amazonLongTitle.title, "Amazon Echo Dot (newest model)");
+assert.equal(amazonLongTitle.price, "79.99");
+assert.equal(amazonLongTitle.brand, undefined);
 
 const amazonOverview = parseAmazon(
   null,
@@ -309,6 +345,22 @@ assert.equal(ldGroup.price, "40");
 assert.equal(ldGroup.currency, "USD");
 assert.equal(ldGroup.brand, "Gymshark | We Do Gym");
 
+const ldSkipEmptyOffer = parseJsonLdFromHtml(`
+<script type="application/ld+json">
+{"@type":"Product","name":"Skip Empty","offers":[{"@type":"Offer"},{"@type":"Offer","price":"49","priceCurrency":"USD"}]}
+</script>
+`);
+assert.equal(ldSkipEmptyOffer.price, "49");
+assert.equal(ldSkipEmptyOffer.currency, "USD");
+
+const ldSpec = parseJsonLdFromHtml(`
+<script type="application/ld+json">
+{"@type":"Product","name":"Spec Price","offers":{"@type":"Offer","priceSpecification":{"price":"12.50","priceCurrency":"USD"}}}
+</script>
+`);
+assert.equal(ldSpec.price, "12.50");
+assert.equal(ldSpec.currency, "USD");
+
 const ogTwitter = parseOpenGraphFromHtml(
   `<meta property="og:title" content="Crest Hoodie">
 <meta property="og:image" content="http://cdn.shopify.com/hoodie.jpg">
@@ -499,6 +551,41 @@ const amazonPreferDisplay = parseAmazon(
   new URL("https://www.amazon.com/dp/B0D3HLNGT8"),
 );
 assert.equal(amazonPreferDisplay.price, "19.99");
+
+const amazonUnavailableRelated = parseAmazon(
+  null,
+  `<span id="productTitle">AirPods</span>
+<div id="outOfStock">Currently unavailable.</div>
+<span class="a-offscreen">$199.00</span>
+"priceAmount":199.00 "displayPrice":"$199.00"
+<span class="a-price-whole">199</span><span class="a-price-fraction">00</span>`,
+  new URL("https://www.amazon.com/dp/B0D1XD1ZV3"),
+);
+assert.equal(amazonUnavailableRelated.title, "AirPods");
+assert.equal(amazonUnavailableRelated.price, undefined);
+
+const amazonUnavailableLdHtml = `<span id="productTitle">AirPods</span>
+<div id="outOfStock">Currently unavailable.</div>
+<script type="application/ld+json">{"@type":"Product","name":"AirPods","offers":{"@type":"Offer","price":"199.00","priceCurrency":"USD"}}</script>`;
+const amazonUnavailableLd = parseAmazon(
+  null,
+  amazonUnavailableLdHtml,
+  new URL("https://www.amazon.com/dp/B0D1XD1ZV3"),
+);
+assert.equal(amazonUnavailableLd.price, undefined);
+const amazonUnavailableMerged = {
+  ...amazonUnavailableLd,
+  ...parseJsonLdFromHtml(amazonUnavailableLdHtml),
+};
+assert.equal(amazonUnavailableMerged.price, "199.00");
+dropUnavailableAmazonFallbackPrice(
+  amazonUnavailableLdHtml,
+  new URL("https://www.amazon.com/dp/B0D1XD1ZV3"),
+  amazonUnavailableLd,
+  amazonUnavailableMerged,
+);
+assert.equal(amazonUnavailableMerged.price, undefined);
+assert.equal(amazonUnavailableMerged.currency, undefined);
 
 const amazonTwisterPrice = parseAmazon(
   null,
@@ -714,6 +801,49 @@ assert.equal(ikeaPip.price, "16.99");
 assert.equal(ikeaPip.brand, "IKEA");
 assert.match(ikeaPip.description ?? "", /KALLAX/);
 
+const ikeaBlurb = parseIkeaFromHtml(
+  `<h1 class="pip-header-section__title--hero">LACK</h1>
+<div class="pip-product-details__description"><p>The design of this table makes it easy to use for various needs and to match with other furnishings in your home. Easy to assemble. Matches the KALLAX series.</p></div>`,
+  new URL("https://www.ikea.com/us/en/p/lack-side-table-white-30449908/"),
+);
+assert.equal(/various needs/i.test(ikeaBlurb.description ?? ""), false);
+assert.match(ikeaBlurb.description ?? "", /KALLAX/);
+
+const ikeaMatchWell = parseIkeaFromHtml(
+  `<h1 class="pip-header-section__title--hero">LACK</h1>
+<div class="pip-product-details__description"><p>Also matches well with other furnishings in your home. Easy to assemble. Matches the KALLAX series.</p></div>`,
+  new URL("https://www.ikea.com/us/en/p/lack-side-table-white-30449908/"),
+);
+assert.equal(/also matches well/i.test(ikeaMatchWell.description ?? ""), false);
+assert.match(ikeaMatchWell.description ?? "", /KALLAX/);
+
+const ikeaCombine = parseIkeaFromHtml(
+  `<h1 class="pip-header-section__title--hero">LACK</h1>
+<div class="pip-product-details__description"><p>Easy to assemble. May be combined with other products in the LACK series. Also matches well with the KALLAX series.</p></div>`,
+  new URL("https://www.ikea.com/us/en/p/lack-side-table-white-30449908/"),
+);
+assert.equal(/may be combined with other/i.test(ikeaCombine.description ?? ""), false);
+assert.equal(/also matches well/i.test(ikeaCombine.description ?? ""), false);
+assert.match(ikeaCombine.description ?? "", /LACK/);
+assert.match(ikeaCombine.description ?? "", /KALLAX/);
+
+const ikeaMeasures = parseIkeaFromHtml(
+  `<h1 class="pip-header-section__title--hero">LACK</h1>
+<div class="pip-product-details__description"><p>Easy to assemble.</p></div>
+<div class="pipf-measurements-tab__measurement-list">
+<span class="pipf-measurements-tab__measurement-name">Width</span>
+<span class="pipf-measurements-tab__measurement-value">21 5/8 "</span>
+<span class="pipf-measurements-tab__measurement-name">Height</span>
+<span class="pipf-measurements-tab__measurement-value">17 3/4 "</span>
+</div>
+particleboard Paper foil`,
+  new URL("https://www.ikea.com/us/en/p/lack-side-table-white-30449908/"),
+);
+assert.match(ikeaMeasures.description ?? "", /Width/);
+assert.match(ikeaMeasures.description ?? "", /21 5\/8/);
+assert.match(ikeaMeasures.description ?? "", /particleboard/);
+assert.match(ikeaMeasures.description ?? "", /Easy to assemble/);
+
 const ikeaCat = parseIkeaFromHtml(
   `<h1 class="pip-header-section__title--hero">BILLY Bookcases</h1>`,
   new URL("https://www.ikea.com/us/en/cat/billy-bookcases-58288/"),
@@ -795,6 +925,15 @@ assert.match(nike.description ?? "", /timeless/);
 assert.match(nike.description ?? "", /White\/White/);
 assert.equal(nike.image_url, "https://static.nike.com/af1.jpg");
 
+const nikeUk = parseNikeFromHtml(
+  `"fullTitle":"Air Force 1 Low Men's Shoes"
+"currentPrice":114.95
+<meta property="og:image" content="https://static.nike.com/af1.jpg">`,
+  new URL("https://www.nike.com/gb/t/air-force-1-07-shoes-5QFp5Z/CW2288-111"),
+);
+assert.equal(nikeUk.price, "114.95");
+assert.equal(nikeUk.currency, "GBP");
+
 const apple = parseAppleFromHtml(
   `<meta property="og:title" content="Buy iPhone 16 - Apple">
 <span class="dimensionCapacity">128<small>GB</small></span>
@@ -838,12 +977,19 @@ assert.equal(isHandEntryHost("www.hm.com"), true);
 assert.equal(isHandEntryHost("www.shein.com"), true);
 assert.equal(isHandEntryHost("tr.aliexpress.com"), true);
 assert.equal(isHandEntryHost("www.lululemon.com"), true);
+assert.equal(isHandEntryHost("www.gymshark.com"), true);
+assert.equal(isHandEntryHost("www.hepsiburada.com"), true);
+assert.equal(extractFailureCode("www.hepsiburada.com", "no_title"), "blocked_by_site");
+assert.equal(extractFailureCode("www.adidas.com", "timeout"), "blocked_by_site");
+assert.equal(extractFailureCode("www.amazon.com", "no_title"), "no_title");
 assert.equal(isOpenHandEntryReason("invalid_url"), true);
 assert.equal(isOpenHandEntryReason("blocked_address"), true);
 assert.equal(isOpenHandEntryReason("too_many_redirects"), true);
 assert.equal(isOpenHandEntryReason("thin_listing"), false);
 assert.equal(isHtmlBotWall(`<title>Hang Tight! Routing to checkout...</title>${"x".repeat(50)}`), true);
 assert.equal(isJunkProductTitle("Access to this page has been denied"), true);
+assert.equal(isJunkProductTitle("Allbirds: Sustainable Men’s Shoes, Wear-All-Day Comfort"), true);
+assert.equal(isJunkProductTitle("Allbirds Men's Shoes | Shop Sustainable Footwear for Men"), true);
 assert.equal(currencyFromHost("www.amazon.com"), "USD");
 assert.equal(currencyFromHost("www.allbirds.com"), "USD");
 assert.equal(currencyFromHost("www.amazon.ca"), "CAD");
@@ -858,6 +1004,218 @@ assert.equal(formatShopPrice(16.99), "16.99");
 assert.equal(pickUniqloAmount(undefined, 1.9), 1.9);
 assert.equal(pickUniqloAmount(undefined, 24.9), 24.9);
 assert.equal(pickUniqloAmount(19.9, 1.9), 19.9);
+assert.equal(safeNextPath(null), "/generate");
+assert.equal(safeNextPath("/pricing"), "/pricing");
+assert.equal(safeNextPath("/pricing?plan=starter"), "/pricing?plan=starter");
+assert.equal(safeNextPath("/pricing?plan=pro"), "/pricing?plan=pro");
+assert.equal(safeNextPath("/pricing?plan=evil"), "/pricing");
+assert.equal(
+  new URL(`https://skupost.com${loginHref("/pricing?plan=starter")}`).searchParams.get("next"),
+  "/pricing?plan=starter",
+);
+assert.equal(
+  new URL(`https://skupost.com${loginHref("/pricing?plan=pro")}`).searchParams.get("next"),
+  "/pricing?plan=pro",
+);
+assert.match(loginHref("/pricing?plan=starter"), /next=%2Fpricing%3Fplan%3Dstarter/);
+assert.equal(safeNextPath("/settings"), "/settings");
+assert.equal(safeNextPath("https://evil.example"), "/generate");
+
+const parrotProduct = {
+  title: "Amazon Echo Dot (newest model)",
+  description:
+    "Play music, audiobooks, and podcasts from Amazon Music, Apple Music, Spotify, and others to get news, weather, and more — all using your voice. Ask Alexa to tell a joke, play a game, or check the time.",
+  price: "79.99",
+  currency: "USD",
+  brand: "Amazon",
+  image_url: null,
+};
+const parrotPosts = {
+  product_summary: {
+    one_liner: "Echo Dot streams music around the house.",
+    audience: "Anyone who wants a small speaker they can talk to.",
+    key_benefits: ["Voice playback", "Small speaker", "Works with music apps"],
+  },
+  reels: [
+    {
+      hook: "This speaker sits on a shelf and waits for a voice.",
+      script: "Say play and it starts the song.",
+      on_screen_text: ["Echo Dot"],
+      cta: "See the listing",
+    },
+    {
+      hook: "Ask for weather without picking up a phone.",
+      script: "One ask, one answer.",
+      on_screen_text: ["Ask Alexa"],
+      cta: "See the listing",
+    },
+    {
+      hook: "Bluetooth if the big apps are not the point tonight.",
+      script: "Pair and play.",
+      on_screen_text: ["Bluetooth"],
+      cta: "See the listing",
+    },
+  ],
+  carousel: {
+    slides: [
+      { headline: "Hook", body: "Small speaker" },
+      { headline: "Fact", body: "Voice" },
+      { headline: "Fact", body: "Apps" },
+      { headline: "Fact", body: "Bluetooth" },
+      { headline: "CTA", body: "See listing" },
+    ],
+    caption: "Echo Dot on the shelf. 79.99 USD",
+  },
+  stories: [
+    { idea: "Shelf", text: "Echo Dot" },
+    { idea: "Voice", text: "Ask" },
+    { idea: "Music", text: "Play" },
+    { idea: "Price", text: "79.99" },
+    { idea: "CTA", text: "Listing" },
+  ],
+  captions: [
+    {
+      platform: "instagram",
+      text: "Echo Dot newest model streams music from the big apps. 79.99 USD",
+      hashtags: ["echodot", "alexa", "speaker"],
+    },
+    {
+      platform: "tiktok",
+      text: "Ask it for a song. 79.99 USD",
+      hashtags: ["echodot", "alexa", "speaker"],
+    },
+  ],
+  ad_copy: [
+    {
+      angle: "dump",
+      primary_text:
+        "Play music, audiobooks, and podcasts from Amazon Music, Apple Music, Spotify, and others to get news, weather, and more — all using your voice.",
+      headline: "Echo Dot",
+    },
+    {
+      angle: "clean",
+      primary_text: "A small speaker that takes a voice request. 79.99 USD",
+      headline: "Echo Dot",
+    },
+  ],
+};
+assert.equal(listingParrot(parrotPosts, parrotProduct), true);
+const salvaged = salvageListingParrot(parrotPosts, parrotProduct);
+assert.equal(listingParrot(salvaged, parrotProduct), false);
+assert.match(salvaged.ad_copy[0].primary_text, /79\.99/);
+assert.equal(/Play music, audiobooks, and podcasts from Amazon Music/i.test(salvaged.ad_copy[0].primary_text), false);
+
+assert.equal(shopifyProductHandle("/products/original"), "original");
+assert.equal(shopifyProductHandle("/original.html"), "original");
+assert.equal(shopifyProductHandle("/collections/original"), undefined);
+assert.equal(
+  shopifyHandleFromHtml(
+    `<a href="/products/mens-tree-runners-mist">Mist</a><a href="/products/mens-tree-runner-nz-medium-grey">Grey</a>`,
+    "mens-tree-runners",
+  ),
+  "mens-tree-runners-mist",
+);
+assert.equal(
+  shopifyHandleFromHtml(`<a href="/products/mens-cruiser-medium-grey">Cruiser</a>`, "mens-tree-runners"),
+  "mens-cruiser-medium-grey",
+);
+
+const twinAds = structuredClone(parrotPosts);
+twinAds.ad_copy = [
+  {
+    angle: "home",
+    primary_text: "Amazon Echo Dot plays music and content at home, talks to Alexa, and extends an existing eero network for 79.99 USD.",
+    headline: "Echo Dot",
+  },
+  {
+    angle: "home",
+    primary_text: "Amazon Echo Dot plays music and content at home, talks to Alexa, and extends an existing eero network for 79.99 USD.",
+    headline: "Echo Dot",
+  },
+];
+const twinSalvaged = salvageListingParrot(twinAds, parrotProduct);
+assert.notEqual(twinSalvaged.ad_copy[0].primary_text, twinSalvaged.ad_copy[1].primary_text);
+assert.equal(/audiobooks, and podcasts from Amazon Music/i.test(twinSalvaged.ad_copy[1].primary_text), false);
+assert.match(twinSalvaged.ad_copy[1].primary_text, /79\.99/);
+
+const clonedLine = structuredClone(parrotPosts);
+clonedLine.reels[0].hook = "Amazon Echo Dot is listed at 79.99 USD.";
+clonedLine.reels[2].hook = "Amazon Echo Dot is listed at 79.99 USD.";
+clonedLine.captions[0].text = "Amazon Echo Dot is listed at 79.99 USD.";
+clonedLine.ad_copy[0].primary_text = "Amazon Echo Dot is listed at 79.99 USD.";
+const uncloned = salvageListingParrot(clonedLine, parrotProduct);
+assert.ok(uncloned.reels[0].hook && uncloned.reels[2].hook);
+assert.notEqual(uncloned.captions[0].text, uncloned.ad_copy[0].primary_text);
+assert.equal(/is listed at|sits at|the listing puts|listing you pasted|title on the page|comes in Mist|costs 100 USD|Mist pair|Mist colorway|wears Mist|Mist finish/i.test(uncloned.reels[0].hook), false);
+clonedLine.reels[0].hook = "Need a few extra minutes in the morning.";
+const grounded = salvageListingParrot(clonedLine, parrotProduct);
+assert.match(grounded.reels[0].hook, /echo|alexa|speaker|music|dot/i);
+const allbirdsProduct = {
+  title: "Men's Tree Runner - Mist (White Sole)",
+  description:
+    "The Allbirds Tree Runner is a breathable and lightweight sneaker made with responsibly sourced eucalyptus tree fiber that feels silky smooth and cool on your skin.",
+  price: "100",
+  currency: "USD",
+  brand: "Allbirds",
+  image_url: null,
+};
+const allbirdsPosts = structuredClone(parrotPosts);
+allbirdsPosts.reels[0].hook = "silky smooth cool feel from eucalyptus tree fiber.";
+const allbirdsSalvaged = salvageListingParrot(allbirdsPosts, allbirdsProduct);
+assert.match(allbirdsSalvaged.reels[0].hook, /tree runner|allbirds|mist/i);
+assert.equal(/^silky smooth/i.test(allbirdsSalvaged.reels[0].hook), false);
+
+const nikeProduct = {
+  title: "Air Force 1 Low Men's Shoes",
+  description: "Comfortable, durable and timeless. The Air Force 1 pairs its classic silhouette with camo.",
+  price: "130",
+  currency: "USD",
+  brand: "Nike",
+  image_url: null,
+};
+const nikePosts = structuredClone(parrotPosts);
+nikePosts.reels[1].hook = "The classic silhouette on these men's shoes gets camo for a bold look.";
+const nikeSalvaged = salvageListingParrot(nikePosts, nikeProduct);
+assert.match(nikeSalvaged.reels[1].hook, /air force|nike/i);
+assert.equal(/these men's shoes/i.test(nikeSalvaged.reels[1].hook), false);
+nikePosts.captions[0].text = "Comfortable durable timeless in Asparagus Aluminum Phantom Wheat Grass. 130 USD";
+const nikeCaps = salvageListingParrot(nikePosts, nikeProduct);
+assert.match(nikeCaps.captions[0].text, /air force|nike/i);
+assert.match(nikeCaps.captions[0].text, /130/);
+assert.equal(/listed use/i.test(nikeCaps.captions[0].text), false);
+nikePosts.reels[2].hook = "Air Force 1 Low is named on the page.";
+const nikeNamed = salvageListingParrot(nikePosts, nikeProduct);
+assert.equal(/named on (the|this) page/i.test(nikeNamed.reels[2].hook), false);
+assert.match(nikeNamed.reels[2].hook, /air force|nike|camo/i);
+nikePosts.reels[0].hook = "Air Force 1 Low is the product named on this page.";
+const nikeNamed2 = salvageListingParrot(nikePosts, nikeProduct);
+assert.equal(/named on (the|this) page/i.test(nikeNamed2.reels[0].hook), false);
+assert.equal(/is listed at|sits at|the listing puts|listing you pasted|title on the page/i.test(uncloned.captions[0].text), false);
+assert.equal(/\d+(?:\.\d+)?\s*(USD)?\s*$/i.test(uncloned.reels[0].hook), false);
+
+const ikeaProduct = {
+  title: 'LACK — Side table, 21 5/8x21 5/8"',
+  description:
+    "Easy to assemble. Width: 21 5/8\". Length: 21 5/8\". Height: 17 3/4\". Particleboard with paper foil. Max load 22 lbs.",
+  price: "16.99",
+  currency: "USD",
+  brand: "IKEA",
+  image_url: null,
+};
+const ikeaPosts = structuredClone(parrotPosts);
+ikeaPosts.reels[0].hook = "This LACK Side table measures 21 5/8x21.";
+ikeaPosts.reels[1].hook = "Max load on table top: 22 lbs.";
+ikeaPosts.reels[2].hook = "LACK Side table does what the listing names.";
+const ikeaSalvaged = salvageListingParrot(ikeaPosts, ikeaProduct);
+const ikeaHooks = ikeaSalvaged.reels.map((reel) => reel.hook).join(" ");
+assert.equal(
+  /measures 21|max load|does what the listing names|is listed at|named on the page|energy recovery/i.test(
+    ikeaHooks,
+  ),
+  false,
+);
+assert.match(ikeaHooks, /lack|ikea|21|22/i);
+assert.match(ikeaSalvaged.reels[0].hook, /21\s*5\/8/);
 
 console.log("extract fixtures ok");
 

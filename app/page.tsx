@@ -7,6 +7,11 @@ import { getBillingPlan } from "@/lib/billing/entitlement";
 import { HOME_FAQ } from "@/lib/home-faq";
 import { createClient } from "@/lib/supabase/server";
 import type { BrandTone } from "@/lib/ai/types";
+import {
+  LAUNCH_DISCOUNT_CODE,
+  LIST_PRICE_STARTER,
+  launchAmount,
+} from "@/lib/polar/launch-offer";
 
 const softwareJsonLd = {
   "@context": "https://schema.org",
@@ -17,8 +22,9 @@ const softwareJsonLd = {
   applicationCategory: "BusinessApplication",
   offers: {
     "@type": "Offer",
-    price: "29",
+    price: launchAmount(LIST_PRICE_STARTER),
     priceCurrency: "USD",
+    description: `${LAUNCH_DISCOUNT_CODE} launch price`,
   },
 };
 
@@ -38,7 +44,7 @@ const faqJsonLd = {
 const HOW_IT_WORKS = [
   {
     title: "1. Paste a link",
-    body: "Drop a public product page URL. Skupost reads the name, description, price, brand, and image from Amazon, Shopify, IKEA, Nike, Uniqlo, Hepsiburada, and other public listings.",
+    body: "Drop a public product page URL. Skupost reads the name, description, price, brand, and image from Amazon, Shopify, IKEA, Nike, Uniqlo, Allbirds, Apple, and other open listings.",
   },
   {
     title: "2. We generate 13 posts",

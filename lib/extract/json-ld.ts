@@ -51,28 +51,47 @@ function collectNodes(value: JsonValue, into: { [key: string]: JsonValue }[]): v
   if (rec.offers) collectNodes(rec.offers, into);
 }
 
-function firstOffer(node: { [key: string]: JsonValue }): { [key: string]: JsonValue } | null {
-  const offersRaw = node.offers;
-  if (Array.isArray(offersRaw)) {
-    for (const item of offersRaw) {
-      const rec = asRecord(item);
-      if (rec) return rec;
-    }
-    return null;
+function offerPrice(node: { [key: string]: JsonValue }): {
+  price?: string;
+  currency?: string;
+} {
+  const spec = asRecord(node.priceSpecification);
+  return {
+    price: firstString(node.price ?? node.lowPrice ?? spec?.price) ?? undefined,
+    currency: firstString(node.priceCurrency ?? spec?.priceCurrency) ?? undefined,
+  };
+}
+
+function offerList(raw: JsonValue | undefined): { [key: string]: JsonValue }[] {
+  if (Array.isArray(raw)) {
+    return raw.map((item) => asRecord(item)).filter((item): item is { [key: string]: JsonValue } => Boolean(item));
   }
-  return asRecord(offersRaw);
+  const rec = asRecord(raw);
+  return rec ? [rec] : [];
+}
+
+function firstPricedOffer(node: { [key: string]: JsonValue }): { [key: string]: JsonValue } | null {
+  const list = offerList(node.offers);
+  let fallback: { [key: string]: JsonValue } | null = null;
+  for (const rec of list) {
+    if (!fallback) fallback = rec;
+    if (offerPrice(rec).price) return rec;
+    const nested = rec.offers ? firstPricedOffer(rec) : null;
+    if (nested && offerPrice(nested).price) return nested;
+  }
+  return fallback;
 }
 
 function fromProduct(node: { [key: string]: JsonValue }): Partial<ProductDraft> {
-  const offers = firstOffer(node);
+  const offers = firstPricedOffer(node);
   const variant = Array.isArray(node.hasVariant) ? asRecord(node.hasVariant[0]) : asRecord(node.hasVariant);
-  const nested = variant ? firstOffer(variant) : null;
+  const nested = variant ? firstPricedOffer(variant) : null;
+  const priced = offers && offerPrice(offers).price ? offerPrice(offers) : nested ? offerPrice(nested) : {};
   return {
     title: firstString(node.name) ?? undefined,
     description: firstString(node.description) ?? undefined,
-    price: firstString(offers?.price ?? offers?.lowPrice ?? nested?.price ?? nested?.lowPrice) ?? undefined,
-    currency:
-      firstString(offers?.priceCurrency ?? nested?.priceCurrency) ?? undefined,
+    price: priced.price,
+    currency: priced.currency,
     image_url: firstString(node.image ?? variant?.image) ?? undefined,
     brand: firstString(node.brand) ?? undefined,
   };

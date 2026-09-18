@@ -1,5 +1,9 @@
 import { polarClient } from "@/lib/polar/client";
 import { polarEnv, productIdForPlan } from "@/lib/polar/env";
+import {
+  launchDiscountId,
+  withLaunchDiscountCode,
+} from "@/lib/polar/launch-discount";
 import { getBillingPlan } from "@/lib/billing/entitlement";
 import { createClient } from "@/lib/supabase/server";
 import { captureRouteError } from "@/lib/sentry";
@@ -73,17 +77,32 @@ export async function POST(request: Request) {
   }
 
   const origin = publicSiteOrigin(request);
+  const discountId = await launchDiscountId(polar);
+  const base = {
+    products: [productId],
+    customerEmail: user.email,
+    externalCustomerId: user.id,
+    successUrl: `${origin}/generate?paid=1`,
+    allowDiscountCodes: true,
+  };
   try {
-    const checkout = await polar.checkouts.create({
-      products: [productId],
-      customerEmail: user.email,
-      externalCustomerId: user.id,
-      successUrl: `${origin}/generate?paid=1`,
-    });
+    let applied = false;
+    let checkout;
+    if (discountId) {
+      try {
+        checkout = await polar.checkouts.create({ ...base, discountId });
+        applied = true;
+      } catch {
+        checkout = await polar.checkouts.create(base);
+      }
+    } else {
+      checkout = await polar.checkouts.create(base);
+    }
     if (!checkout.url) {
       return checkoutFailed({ reason: "missing_checkout_url" });
     }
-    return Response.json({ url: checkout.url });
+    const url = applied ? checkout.url : withLaunchDiscountCode(checkout.url);
+    return Response.json({ url });
   } catch (error) {
     return checkoutFailed({ reason: "polar_checkout_throw" }, error);
   }

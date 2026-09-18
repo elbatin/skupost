@@ -19,7 +19,7 @@ function decodeOnce(value: string): string {
   }
 }
 
-export function safeNextPath(value: string | null | undefined, fallback = "/history"): string {
+export function safeNextPath(value: string | null | undefined, fallback = "/generate"): string {
   if (!value) return fallback;
   let path = value.trim();
   path = decodeOnce(path);
@@ -29,8 +29,17 @@ export function safeNextPath(value: string | null | undefined, fallback = "/hist
   if (path.includes("\\") || path.includes("://")) return fallback;
   const cut = path.split(/[?#]/)[0] ?? path;
   if (cut !== path && (path.includes("//") || /%2f/i.test(value))) return fallback;
-  if (EXACT.has(cut)) return cut;
+  if (EXACT.has(cut)) {
+    if (cut === "/pricing" && (path === "/pricing?plan=starter" || path === "/pricing?plan=pro")) {
+      return path;
+    }
+    return cut;
+  }
   const publicPage = cut.match(/^\/p\/([^/]+)$/);
   if (publicPage && UUID.test(publicPage[1]!)) return `/p/${publicPage[1]}`;
   return fallback;
+}
+
+export function loginHref(next: string): string {
+  return `/login?next=${encodeURIComponent(safeNextPath(next))}`;
 }

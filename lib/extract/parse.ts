@@ -2,6 +2,7 @@ import { currencyFromHost, formatShopPrice } from "./currency";
 import { parseJsonLdFromHtml } from "./json-ld";
 import { parseOpenGraphFromHtml } from "./open-graph";
 import {
+  dropUnavailableAmazonFallbackPrice,
   parseAmazon,
   parseAppleFromHtml,
   parseBagguFromHtml,
@@ -94,6 +95,10 @@ export function isJunkProductTitle(title: string): boolean {
   if (/^department navigation$/i.test(t)) return true;
   if (/hang tight|routing to checkout|just a moment/i.test(t)) return true;
   if (/^gap$/i.test(t)) return true;
+  if (/^(gymshark|allbirds|keepcup)$/i.test(t)) return true;
+  if (/allbirds:?\s*sustainable/i.test(t)) return true;
+  if (/shop sustainable footwear/i.test(t)) return true;
+  if (/^men'?s shoes$/i.test(t)) return true;
   if (!t) return true;
   if (/women.?s sweaters, cardigans and rollneck/i.test(t)) return true;
   if (/\b(watches|eyewear|accessories)\b/i.test(t) && /5-star reviews/i.test(t)) return true;
@@ -203,6 +208,23 @@ export function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<Pro
     merged.description = merged.description
       .replace(/([A-Z]{4,})([A-Z][a-z])/g, "$1 $2")
       .replace(/(\d)\s+"/g, "$1\"")
+      .replace(
+        /\bthe design of this .+? makes it easy to use for various needs and to match with other furnishings in your home\.?\s*/gi,
+        "",
+      )
+      .replace(/\beasy to use for various needs\b/gi, "")
+      .replace(/\balso matches well with other (?:furnishings|items|products)[^.]{0,80}\.?\s*/gi, "")
+      .replace(/\bmay be combined with other products in the /gi, "Combines with other ")
+      .replace(/\balso matches well with /gi, "Matches ")
+      .replace(/\b(?:your favorite|meet your|introducing)[^–—.]{4,60}[–—]\s*/gi, "")
+      .replace(
+        /<\/?(?:span|div|p|br|b|i|em|strong|ul|ol|li|a|h[1-6]|section|article|table|tr|td|th|font|img)\b[^>]*>/gi,
+        " ",
+      )
+      .replace(
+        /<\/?(?:span|div|p|br|b|i|em|strong|ul|ol|li|a|h[1-6]|section|article|table|tr|td|th|font|img)\b/gi,
+        " ",
+      )
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 4000);
@@ -269,6 +291,12 @@ export function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<Pro
   if (merged.brand && isMarketplaceBrand(merged.brand)) {
     merged.brand = undefined;
   }
+  if (
+    merged.brand &&
+    (/^amazon\s+(echo|alexa|kindle|fire)\b/i.test(merged.brand) || /echo\s*&\s*alexa/i.test(merged.brand))
+  ) {
+    merged.brand = undefined;
+  }
   const hostBrand = brandFromHostname(pageUrl.hostname);
   if (merged.brand && merged.title) {
     const brandNorm = merged.brand.toLowerCase().replace(/[^a-z0-9]+/g, "");
@@ -285,12 +313,20 @@ export function finish(merged: Partial<ProductDraft>, pageUrl: URL): Partial<Pro
     }
   }
   if (!merged.brand) merged.brand = hostBrand;
+  if (
+    !merged.brand &&
+    /amazon\./i.test(pageUrl.hostname) &&
+    /\bamazon\s+(echo|kindle|fire|eero)\b/i.test(merged.title ?? "")
+  ) {
+    merged.brand = "Amazon";
+  }
   return merged;
 }
 
 export function parseProductHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
   const merged: Partial<ProductDraft> = {};
-  fillEmpty(merged, parseAmazon(null, html, pageUrl));
+  const amazonDraft = parseAmazon(null, html, pageUrl);
+  fillEmpty(merged, amazonDraft);
   fillEmpty(merged, parseIkeaFromHtml(html, pageUrl));
   fillEmpty(merged, parseEtsyFromHtml(html, pageUrl));
   fillEmpty(merged, parseEbayFromHtml(html, pageUrl));
@@ -314,5 +350,6 @@ export function parseProductHtml(html: string, pageUrl: URL): Partial<ProductDra
     const titleTag = html.match(/<title[^>]*>([^<]+)/i)?.[1]?.replace(/\s+/g, " ").trim();
     if (titleTag) merged.title = titleTag;
   }
+  dropUnavailableAmazonFallbackPrice(html, pageUrl, amazonDraft, merged);
   return finish(merged, pageUrl);
 }

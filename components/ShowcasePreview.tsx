@@ -1,15 +1,7 @@
-import { LabelCard } from "@/components/ui/LabelCard";
 import { GenerationCards } from "@/lib/generation-cards";
 import { SHOWCASE_POSTS, SHOWCASE_PRODUCT } from "@/lib/showcase/sample";
 
 export function ShowcasePreview() {
-  const first = SHOWCASE_POSTS.reels[0];
-  const second = SHOWCASE_POSTS.reels[1];
-  const rest: typeof SHOWCASE_POSTS = {
-    ...SHOWCASE_POSTS,
-    reels: SHOWCASE_POSTS.reels.slice(2),
-  };
-
   return (
     <section
       aria-labelledby="showcase-heading"
@@ -20,21 +12,11 @@ export function ShowcasePreview() {
           {SHOWCASE_PRODUCT}
         </h2>
         <p className="mt-space-2 text-small">
-          Example week. Your run uses the listing you paste — Amazon, Shopify, IKEA, and other public product pages.
+          Example week. Your run uses the listing you paste — Amazon, Shopify, IKEA, Allbirds, and other open product pages.
         </p>
       </div>
       <div className="flex flex-col gap-space-5 text-left">
-        <LabelCard sku="REEL 1">
-          <p>{first.hook}</p>
-          <p className="mt-space-2">{first.script}</p>
-        </LabelCard>
-        <LabelCard sku="REEL 2">
-          <p>{second.hook}</p>
-          <p className="mt-space-2">{second.script}</p>
-        </LabelCard>
-        <div className="pointer-events-none max-h-96 select-none overflow-hidden blur-[3px] opacity-80">
-          <GenerationCards posts={rest} showCopy={false} />
-        </div>
+        <GenerationCards posts={SHOWCASE_POSTS} showCopy={false} />
       </div>
     </section>
   );

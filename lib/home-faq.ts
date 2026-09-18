@@ -1,8 +1,15 @@
+import {
+  LAUNCH_DISCOUNT_CODE,
+  LIST_PRICE_PRO,
+  LIST_PRICE_STARTER,
+  launchAmount,
+} from "@/lib/polar/launch-offer";
+
 export const HOME_FAQ = [
   {
     question: "How does Skupost generate posts?",
     answer:
-      "You paste a public product page URL. Skupost reads the name, description, price, brand, and image from Amazon, Shopify, IKEA, Nike, Uniqlo, Hepsiburada, and other public listings, then writes text posts: 3 Reels, 1 carousel (5–7 slides), 5 Stories, 2 captions, and 2 ads. If a shop blocks the read, type the listing in Generate.",
+      "You paste a public product page URL. Skupost reads the name, description, price, brand, and image from Amazon, Shopify, IKEA, Nike, Uniqlo, Allbirds, Apple, and other open listings, then writes text posts: 3 Reels, 1 carousel (5–7 slides), 5 Stories, 2 captions, and 2 ads. If a shop blocks the read, type the listing in Generate.",
   },
   {
     question: "Does it create images or video?",
@@ -12,7 +19,7 @@ export const HOME_FAQ = [
   {
     question: "How much does it cost?",
     answer:
-      "Starter is $29 for 30 generations each period. Pro is $79 for 150 generations each period. Signed-in accounts also have 3 free generations before a paid plan.",
+      `Starter is $${launchAmount(LIST_PRICE_STARTER)} for 30 generations each period (list $${LIST_PRICE_STARTER}). Pro is $${launchAmount(LIST_PRICE_PRO)} for 150 (list $${LIST_PRICE_PRO}). Signed-in accounts also have 3 free generations before a paid plan. Code ${LAUNCH_DISCOUNT_CODE} is applied at checkout.`,
   },
   {
     question: "Can I try it without signing up?",
@@ -27,6 +34,6 @@ export const HOME_FAQ = [
   {
     question: "What if the shop blocks the read?",
     answer:
-      "Some shops (Etsy, Target, Best Buy, Wayfair, Adidas, Sephora, H&M, Costco, Lululemon, Shein) show a captcha, login wall, or drop the request. Open Generate — the link stays filled — type the name and a short description, then write the posts.",
+      "Some shops (Etsy, Target, Best Buy, Wayfair, Adidas, Sephora, H&M, Costco, Lululemon, Shein, Gymshark, Hepsiburada) show a captcha, login wall, or drop the request. Open Generate — the link stays filled — type the name and a short description, then write the posts.",
   },
 ] as const;

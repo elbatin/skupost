@@ -1,10 +1,15 @@
 import { fetchHtml, fetchSameOriginJson } from "./fetch-html";
 import { isHtmlBotWall } from "./bot-wall";
-import { isHandEntryHost } from "./hand-entry";
+import { isHandEntryHost, extractFailureCode } from "./hand-entry";
 import { formatShopPrice, pickUniqloAmount } from "./currency";
 import { cleanProductTitle, currencyFromHost, finish, isJunkProductTitle, parseProductHtml } from "./parse";
 import { isLostProductPage } from "./lost-page";
-import { ExtractError, type ProductDraft } from "./types";
+import { shopifyHandleFromHtml, shopifyProductHandle } from "./shopify-handle";
+import { ExtractError, type ExtractErrorCode, type ProductDraft } from "./types";
+
+function failExtract(hostname: string, fallback: ExtractErrorCode = "no_title"): never {
+  throw new ExtractError(extractFailureCode(hostname, fallback));
+}
 
 function asDraft(parsed: Partial<ProductDraft>): ProductDraft | null {
   const title = parsed.title?.trim() ? cleanProductTitle(parsed.title) : "";
@@ -26,7 +31,7 @@ async function shopifyJsonFill(
   if (current.title && current.price && current.description && current.image_url) {
     return current;
   }
-  const handle = pageUrl.pathname.match(/\/products\/([^/?#]+)/i)?.[1];
+  const handle = shopifyProductHandle(pageUrl.pathname);
   if (!handle) return current;
   try {
     const payload = (await fetchSameOriginJson(
@@ -83,6 +88,7 @@ async function uniqloJsonFill(
         shortDescription?: string;
         longDescription?: string;
         composition?: string;
+        images?: { main?: Record<string, { image?: string }> };
         prices?: {
           base?: { value?: number; currency?: { code?: string } };
           promo?: { value?: number } | null;
@@ -98,6 +104,11 @@ async function uniqloJsonFill(
       .filter((part) => part && !/be the first to shop|new and special deals/i.test(part))
       .filter((part, index, all) => all.indexOf(part) === index)
       .join(" ");
+    const images = result.images?.main;
+    const imageFromJson =
+      images && typeof images === "object"
+        ? Object.values(images).find((entry) => entry?.image?.startsWith("http"))?.image
+        : undefined;
     return {
       title: current.title || result.name,
       description: current.description || description || undefined,
@@ -105,7 +116,7 @@ async function uniqloJsonFill(
       currency:
         current.currency ||
         (amount != null ? result.prices?.base?.currency?.code : undefined),
-      image_url: current.image_url,
+      image_url: current.image_url || imageFromJson,
       brand: current.brand || "Uniqlo",
     };
   } catch {
@@ -116,6 +127,26 @@ async function uniqloJsonFill(
 async function draftFromShopifyJson(pageUrl: URL): Promise<ProductDraft | null> {
   if (isHandEntryHost(pageUrl.hostname)) return null;
   return asDraft(finish(await shopifyJsonFill(pageUrl, {}), pageUrl));
+}
+
+async function draftFromUniqloJson(pageUrl: URL): Promise<ProductDraft | null> {
+  return asDraft(finish(await uniqloJsonFill(pageUrl, {}), pageUrl));
+}
+
+async function draftFromPublicJson(pageUrl: URL): Promise<ProductDraft | null> {
+  return (await draftFromShopifyJson(pageUrl)) ?? (await draftFromUniqloJson(pageUrl));
+}
+
+async function draftFromCollectionHtml(
+  requested: URL,
+  html: string,
+): Promise<ProductDraft | null> {
+  if (isHandEntryHost(requested.hostname)) return null;
+  const requestedHandle = shopifyProductHandle(requested.pathname);
+  const handle = shopifyHandleFromHtml(html, requestedHandle);
+  if (!handle) return null;
+  const productUrl = new URL(`/products/${handle}`, requested.origin);
+  return asDraft(finish(await shopifyJsonFill(productUrl, {}), productUrl));
 }
 
 export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
@@ -137,8 +168,9 @@ export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
         error.code === "fetch_failed" ||
         error.code === "timeout")
     ) {
-      const fromJson = await draftFromShopifyJson(requested);
+      const fromJson = await draftFromPublicJson(requested);
       if (fromJson) return fromJson;
+      failExtract(requested.hostname, error.code);
     }
     throw error;
   }
@@ -158,9 +190,10 @@ export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
     throw new ExtractError("no_title");
   }
   if (isLostProductPage(requested, finalUrl)) {
-    const fromJson = await draftFromShopifyJson(requested);
+    const fromJson =
+      (await draftFromPublicJson(requested)) ?? (await draftFromCollectionHtml(requested, html));
     if (fromJson) return fromJson;
-    throw new ExtractError("no_title");
+    failExtract(requested.hostname);
   }
   const amazonCaptcha =
     /amazon/i.test(finalUrl.hostname) &&
@@ -169,7 +202,7 @@ export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
   if (isHtmlBotWall(html) || amazonCaptcha) {
     if (!amazonCaptcha) {
       const fromJson =
-        (await draftFromShopifyJson(finalUrl)) ?? (await draftFromShopifyJson(requested));
+        (await draftFromPublicJson(finalUrl)) ?? (await draftFromPublicJson(requested));
       if (fromJson) return fromJson;
     }
     throw new ExtractError("blocked_by_site");
@@ -180,11 +213,8 @@ export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
   const draft = asDraft(parsed);
   if (!draft) {
     const fromJson =
-      (await draftFromShopifyJson(finalUrl)) ?? (await draftFromShopifyJson(requested));
+      (await draftFromPublicJson(finalUrl)) ?? (await draftFromPublicJson(requested));
     if (fromJson) return fromJson;
-    if (isHandEntryHost(requested.hostname) || isHandEntryHost(finalUrl.hostname)) {
-      throw new ExtractError("blocked_by_site");
-    }
     if (
       /amazon/i.test(requested.hostname) &&
       /\/dp\//i.test(requested.pathname) &&
@@ -192,7 +222,7 @@ export async function extractProduct(rawUrl: string): Promise<ProductDraft> {
     ) {
       throw new ExtractError("blocked_by_site");
     }
-    throw new ExtractError("no_title");
+    failExtract(requested.hostname);
   }
   return draft;
 }

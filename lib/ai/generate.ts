@@ -1,4 +1,5 @@
 import { checkContentSafety, safetyRetryNote } from "@/lib/ai/content-safety";
+import { listingParrot, salvageListingParrot } from "@/lib/ai/listing-parrot";
 import { complete } from "@/lib/ai/provider";
 import { STAGE_A_SYSTEM, stageAUser, stageBSystem, stageBUser } from "@/lib/ai/prompts";
 import { generationOutputSchema, stageASchema, type GenerationOutput, type StageAResult } from "@/lib/ai/schema";
@@ -66,9 +67,12 @@ function repeatedFullTitle(posts: GenerationOutput, title: string): boolean {
 }
 
 function telegramDirectHooks(posts: GenerationOutput, tone: BrandTone): boolean {
-  if (tone !== "direct") return false;
+  if (tone !== "direct" && tone !== "playful") return false;
   return posts.reels.some((reel) => {
     const hook = reel.hook.replace(/\s+/g, " ").trim();
+    if (/\b(is listed at|sits at|the listing puts)\b/i.test(hook)) return true;
+    if (/^(max load|sold separately|measures)\b/i.test(hook)) return true;
+    if (/\bsold separately\.?$/i.test(hook) && hook.split(/\s+/).length <= 8) return true;
     if (
       hook.length < 110 &&
       /\.\s*\d+(?:\.\d+)?\s*(USD|TRY|GBP|EUR|CAD|AUD)?\.?$/i.test(hook)
@@ -84,6 +88,22 @@ function telegramDirectHooks(posts: GenerationOutput, tone: BrandTone): boolean 
   });
 }
 
+function metaListingHooks(posts: GenerationOutput): boolean {
+  return posts.reels.some((reel) =>
+    /\b(named on the page|named on this page|listed use|does what the listing names|on the listing)\b/i.test(reel.hook),
+  );
+}
+
+function brandMakesTitleHooks(posts: GenerationOutput, product: ProductDraft): boolean {
+  const brand = product.brand?.trim();
+  if (!brand) return false;
+  const needle = new RegExp(
+    `${brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+makes this\\b`,
+    "i",
+  );
+  return posts.reels.some((reel) => needle.test(reel.hook));
+}
+
 function formulaicDirectAsks(posts: GenerationOutput, tone: BrandTone): boolean {
   if (tone !== "direct") return false;
   const ask =
@@ -93,10 +113,26 @@ function formulaicDirectAsks(posts: GenerationOutput, tone: BrandTone): boolean 
   return asked >= 2 || questions >= 3;
 }
 
+function missingListedPrice(posts: GenerationOutput, product: ProductDraft): boolean {
+  const price = product.price?.trim();
+  if (!price) return false;
+  const hay = [
+    ...posts.captions.map((caption) => caption.text),
+    ...posts.ad_copy.map((ad) => `${ad.primary_text} ${ad.headline}`),
+  ]
+    .join(" ")
+    .replace(/,/g, "");
+  const compact = price.replace(/,/g, "");
+  const variants = [compact, compact.replace(/\.00$/, "")].filter(Boolean);
+  return !variants.some((value) =>
+    new RegExp(`(?<!\\d)${value.replace(/\./g, "\\.")}(?!\\d)`).test(hay),
+  );
+}
+
 function missingPlayfulAside(posts: GenerationOutput, tone: BrandTone): boolean {
   if (tone !== "playful") return false;
   const wry =
-    /\b(honestly|anyway|look,|sure,|clock out|moonlighting|having a moment|not that|yes, the)\b/i;
+    /\b(honestly|anyway|look,|sure,|clock out|moonlighting|having a moment|not that|yes, the|jealous|squatter|owns the corner|filed for)\b/i;
   const hookHit = posts.reels.some((reel) => wry.test(reel.hook));
   const captionHit = posts.captions.some((caption) => wry.test(caption.text));
   return !hookHit || !captionHit;
@@ -106,13 +142,47 @@ const TITLE_DUMP_RETRY =
   "The last draft pasted the full product title into every Reel hook. Write three different hooks that lead with a listing fact. Use a short name at most once. Captions may use the full name and price.";
 
 const TELEGRAM_RETRY =
-  "The last Direct draft used telegram fragments (short noun phrases and a bare price). Write spoken sentences a person would say on camera. Put the price in captions and ads, not as the whole Reel hook.";
+  "The last Direct draft used telegram fragments (short noun phrases, a bare price, or 'Name is listed at 100 USD'). Write spoken sentences a person would say on camera. Lead with a listing fact (material, size, use). Put the price in captions and ads, not as the whole Reel hook.";
 
 const FORMULA_RETRY =
   "The last Direct draft reused the same ask across Reel hooks ('so grab it', 'do you want one?', 'are you ready to buy?'). Write three different spoken statements. Lead with a listing fact. Put the ask in the CTA, not as a matching question on every hook.";
 
 const PLAYFUL_RETRY =
   "The last Playful draft was a spec dump. Put one wry human aside in a Reel hook and again in the Instagram caption. Keep the listing facts. No emoji.";
+
+const PRICE_RETRY =
+  "The last draft omitted the listed price from captions and ads. Use the exact listing price (and currency if given) at least once in captions and at least once in ad_copy. Do not invent a different amount.";
+
+const PARROT_RETRY =
+  "The last draft reprinted listing sentences in Reel hooks, captions, or ads. Translate one fact per line into a spoken camera line. Keep sizes, names, and the listed price. Do not paste catalog clauses or stack every listing bullet into a caption or ad (no 'plays music, audiobooks, and podcasts from Amazon Music, Apple Music, Spotify...').";
+
+const DETACHED_RETRY =
+  "The last draft used a generic lifestyle hook that does not name a listing fact (size, material, use, brand, or product). Lead every Reel hook with a fact from this listing. Do not open on a mood line like 'Need a few extra minutes in the morning.'";
+
+const BRAND_MAKES_RETRY =
+  "The last draft used 'Brand makes this Product' as a Reel hook. Lead with a listing fact (material, size, use, feel) instead of restating who makes the named product.";
+
+const META_RETRY =
+  "The last draft used a meta hook ('named on the page', 'listed use', 'does what the listing names'). Lead with a concrete listing fact instead.";
+
+function genericDetachedHooks(posts: GenerationOutput, product: ProductDraft): boolean {
+  const identity = new Set(
+    `${product.title ?? ""} ${product.brand ?? ""}`
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter((word) => word.length >= 3),
+  );
+  if (identity.size === 0) return false;
+  return posts.reels.some((reel) => {
+    const words = reel.hook
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter((word) => word.length >= 3);
+    return !words.some((word) => identity.has(word));
+  });
+}
 
 function stripVoiceLabel(text: string): string {
   const next = text.replace(/^(direct|playful|premium)\s*[:\-–—]\s*/i, "").trim();
@@ -184,6 +254,11 @@ export async function generatePosts(
       telegramDirectHooks(posts, tone) ? TELEGRAM_RETRY : "",
       formulaicDirectAsks(posts, tone) ? FORMULA_RETRY : "",
       missingPlayfulAside(posts, tone) ? PLAYFUL_RETRY : "",
+      missingListedPrice(posts, product) ? PRICE_RETRY : "",
+      listingParrot(posts, product) ? PARROT_RETRY : "",
+      genericDetachedHooks(posts, product) ? DETACHED_RETRY : "",
+      brandMakesTitleHooks(posts, product) ? BRAND_MAKES_RETRY : "",
+      metaListingHooks(posts) ? META_RETRY : "",
     ]
       .filter(Boolean)
       .join(" ");
@@ -197,6 +272,17 @@ export async function generatePosts(
         1,
       );
     }
+    if (listingParrot(posts, product)) {
+      posts = await completeStage<GenerationOutput>(
+        "B",
+        stageBSystem(tone),
+        stageBUser(product, stageA, PARROT_RETRY),
+        STAGE_B_MAX,
+        generationOutputSchema,
+        1,
+      );
+    }
+    posts = salvageListingParrot(posts, product);
     posts = stripVoiceLabels(posts);
     const firstHits = checkContentSafety(posts, inputText);
     if (firstHits.length === 0) return posts;
@@ -211,7 +297,7 @@ export async function generatePosts(
     if (checkContentSafety(retried, inputText).length > 0) {
       throw new GenerateError("invalid_output");
     }
-    return stripVoiceLabels(retried);
+    return stripVoiceLabels(salvageListingParrot(retried, product));
   })();
 
   let timer: ReturnType<typeof setTimeout> | undefined;

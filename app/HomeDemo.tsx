@@ -4,11 +4,9 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AiBadge } from "@/components/AiBadge";
 import { GeneratePostsButton, type GeneratePhase } from "@/components/ui/GeneratePostsButton";
-import { CopyButton } from "@/components/ui/CopyButton";
 import { CopyToolbar } from "@/components/CopyToolbar";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Input } from "@/components/ui/Input";
-import { LabelCard } from "@/components/ui/LabelCard";
 import {
   GENERATE_MESSAGES,
   LIMIT_MESSAGES,
@@ -164,7 +162,9 @@ export function HomeDemo({
         }
       };
       keepDraft();
-      if ((extracted.description?.trim().length ?? 0) < 80) {
+      const descLen = extracted.description?.trim().length ?? 0;
+      const canWrite = descLen >= 24 || Boolean(extracted.price?.trim());
+      if (!canWrite) {
         setError(
           "This listing barely has a description. Open the editor, add a few lines, then generate — the posts stay closer to the product.",
         );
@@ -288,7 +288,7 @@ export function HomeDemo({
   if (link.trim()) editorParams.set("url", link.trim());
   if (errorCode === "thin_listing" || isOpenHandEntryReason(errorCode)) {
     editorParams.set("reason", errorCode);
-  } else {
+  } else if (!product && !posts) {
     editorParams.set("reason", "hand_entry");
   }
   const editorQs = editorParams.toString();
@@ -324,9 +324,10 @@ export function HomeDemo({
             .
           </h1>
           <p className="max-w-measure text-body">
-            Paste a product page URL — Amazon, Shopify, IKEA, Nike, Uniqlo, Hepsiburada, and
-            other public listings. Not a search or category page. We read the name, description,
-            price, and image, then write seven days of copy. You still shoot the photos.
+            Paste a product page URL — Amazon, Shopify, IKEA, Nike, Uniqlo, Allbirds, Apple, and
+            other open listings. Not a search or category page. We read the name, description,
+            price, and image, then write seven days of copy. You still shoot the photos. If a shop
+            blocks the read, type the listing in Generate.
           </p>
           <form
             onSubmit={onGenerate}
@@ -346,9 +347,9 @@ export function HomeDemo({
             </div>
             <GeneratePostsButton phase={phase} />
             {phase === "idle" && !posts ? (
-              <Link href={editorHref} className="text-small underline">
+              <a href={editorHref} className="text-small underline">
                 Or enter the product by hand
-              </Link>
+              </a>
             ) : null}
             {phase === "reading" || phase === "writing" ? (
               <p className="text-small">
@@ -424,7 +425,7 @@ export function HomeDemo({
                       Log in
                     </Link>
                   ) : (
-                    <Link href={editorHref} className="text-small underline">
+                    <a href={editorHref} className="text-small underline">
                       {errorCode === "thin_listing"
                         ? "Open the editor with this product"
                         : errorCode === "provider_error" || errorCode === "timeout"
@@ -432,7 +433,7 @@ export function HomeDemo({
                           : isOpenHandEntryReason(errorCode)
                             ? "Type the listing in Generate"
                             : "Enter the details by hand"}
-                    </Link>
+                    </a>
                   )
                 }
               />
@@ -440,33 +441,16 @@ export function HomeDemo({
           ) : null}
         </section>
         {phase === "idle" && !posts ? children : null}
-        {posts && firstReel && lockTeaser ? (
+        {posts && firstReel ? (
           <div className="mt-space-8 flex w-full flex-col gap-space-5 text-left [animation:home-reveal_240ms_ease-out]">
-            <LabelCard sku="REEL 1">
-              <p>{firstReel.hook}</p>
-              <p className="mt-space-2">{firstReel.script}</p>
-              <CopyButton text={[firstReel.hook, firstReel.script, firstReel.cta].join("\n")} />
-            </LabelCard>
-            <div className="relative overflow-hidden rounded-md">
-              <div className="pointer-events-none select-none overflow-hidden blur-[3px] opacity-80">
-                <GenerationCards posts={posts} skipFirstReel />
-              </div>
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-space-3 bg-paper/80">
-                <Link
-                  href={loginHref}
-                  className="inline-flex w-fit shrink-0 items-center justify-center rounded-md border border-border-subtle bg-transparent px-space-4 py-space-2 text-body font-semibold text-ink"
-                >
-                  Log in to claim these posts
-                </Link>
-                <Link href={editorHref} className="text-small underline">
-                  Open in the editor
-                </Link>
-              </div>
-            </div>
-          </div>
-        ) : null}
-        {posts && firstReel && !lockTeaser ? (
-          <div className="mt-space-8 flex w-full flex-col gap-space-5 text-left [animation:home-reveal_240ms_ease-out]">
+            {lockTeaser ? (
+              <Link
+                href={loginHref}
+                className="inline-flex w-fit shrink-0 items-center justify-center rounded-md border border-border-subtle bg-transparent px-space-4 py-space-2 text-body font-semibold text-ink"
+              >
+                Log in to claim these posts
+              </Link>
+            ) : null}
             <CopyToolbar posts={posts} />
             <GenerationCards posts={posts} />
             {generationId ? (
@@ -479,9 +463,9 @@ export function HomeDemo({
                 View in history
               </Link>
             ) : null}
-            <Link href={editorHref} className="text-small underline">
+            <a href={editorHref} className="text-small underline">
               Full editor
-            </Link>
+            </a>
           </div>
         ) : null}
       </div>

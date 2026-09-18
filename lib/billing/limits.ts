@@ -6,8 +6,8 @@ export type LimitUpgrade = {
 };
 
 export const LIMIT_UPGRADE: Record<LimitKind, LimitUpgrade | null> = {
-  free: { href: "/pricing", label: "Upgrade to Starter" },
-  starter: { href: "/pricing", label: "Upgrade to Pro" },
+  free: { href: "/pricing?plan=starter", label: "Upgrade to Starter" },
+  starter: { href: "/pricing?plan=pro", label: "Upgrade to Pro" },
   inactive: { href: "/pricing", label: "See pricing" },
   pro: null,
 };
