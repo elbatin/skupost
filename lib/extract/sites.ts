@@ -531,22 +531,46 @@ export function parseItempropFromHtml(html: string): Partial<ProductDraft> {
   };
 }
 
+function metaContent(html: string, property: string): string | undefined {
+  const escaped = property.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return (
+    html.match(
+      new RegExp(
+        `(?:property|name)=["']${escaped}["'][^>]*content=["']([^"']+)`,
+        "i",
+      ),
+    )?.[1] ??
+    html.match(
+      new RegExp(
+        `content=["']([^"']+)["'][^>]*(?:property|name)=["']${escaped}["']`,
+        "i",
+      ),
+    )?.[1]
+  );
+}
+
 export function parseTargetFromHtml(html: string, pageUrl: URL): Partial<ProductDraft> {
   if (!/(^|\.)target\.com$/i.test(pageUrl.hostname)) return {};
   const titleRaw =
     html.match(/data-test=["']product-title["'][^>]*>\s*([^<]+)/i)?.[1] ??
-    html.match(/itemprop=["']name["'][^>]*>\s*([^<]+)/i)?.[1];
+    html.match(/itemprop=["']name["'][^>]*>\s*([^<]+)/i)?.[1] ??
+    metaContent(html, "og:title")?.replace(/\s+:\s+Target\s*$/i, "");
   const title = titleRaw ? decodeEntities(titleRaw.replace(/\s+/g, " ").trim()) : undefined;
   if (title && /^(undefined|null|nan)$/i.test(title)) return {};
-  const price = html.match(/data-test=["']product-price["'][^>]*>\s*([^<]+)/i)?.[1];
+  const price =
+    html.match(/data-test=["']product-price["'][^>]*>\s*([^<]+)/i)?.[1] ??
+    html.match(/"current_retail"\s*:\s*([0-9.]+)/)?.[1] ??
+    html.match(/"formatted_current_price"\s*:\s*"([^"]+)"/)?.[1] ??
+    html.match(/"regRetail"\s*:\s*([0-9.]+)/)?.[1] ??
+    html.match(/\$(\d+(?:\.\d{2})?)\b/)?.[0];
   const money = parseMoney(decodeEntities(price ?? ""));
-  const image = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)/i)?.[1];
+  const image = metaContent(html, "og:image");
   const brandRaw =
     html.match(/data-test=["']shop-all-brand["'][^>]*>\s*([^<]+)/i)?.[1] ??
     html.match(/Shop all\s+([^<]{2,80})/i)?.[1];
   const description = (
     html.match(/data-test=["']item-details-description["'][^>]*>([\s\S]{20,2500})<\//i)?.[1] ??
-    html.match(/property=["']og:description["'][^>]*content=["']([^"']+)/i)?.[1]
+    metaContent(html, "og:description")
   )
     ?.replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")

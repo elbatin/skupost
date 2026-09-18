@@ -67,7 +67,7 @@ export default async function GeneratePage({
         <h1 className="font-heading text-h1 font-bold">Generate</h1>
       </div>
       <p className="max-w-measure text-body">
-        Paste a product page — Amazon, Shopify, IKEA, Nike, Uniqlo, Allbirds, Apple, and other open listings. We fill the name, description, price, brand, and image. If a shop blocks the read (Etsy, Target, Wayfair, Adidas, Sephora, H&M, Gymshark, Hepsiburada), type the listing below.
+        Paste a product page — Amazon, Shopify, IKEA, Nike, Uniqlo, Allbirds, Apple, Target, and other open listings. We fill the name, description, price, brand, and image. If a shop blocks the read (Etsy, Wayfair, Adidas, Sephora, H&M, Gymshark, Hepsiburada), type the listing below.
       </p>
       <GenerateForm
         key={`${publicProductUrl(url)}:${reason && HAND_REASONS.has(reason) ? reason : ""}`}

@@ -1,5 +1,11 @@
 export function isHtmlBotWall(html: string): boolean {
   if (/id="productTitle"/i.test(html)) return false;
+  if (/(^|\n).{0,200}: Target\s*$/m.test(html.match(/<title[^>]*>([^<]+)/i)?.[1] ?? "") && /property=["']og:title["']/i.test(html)) {
+    return false;
+  }
+  if (/data-test=["']product-title["']/i.test(html) && /target\.com/i.test(html.slice(0, 20_000))) {
+    return false;
+  }
   const title = html.match(/<title[^>]*>([^<]+)/i)?.[1] ?? "";
   const head = `${title}\n${html.slice(0, 8_000)}`;
   if (

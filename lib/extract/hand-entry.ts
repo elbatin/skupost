@@ -3,7 +3,7 @@ import type { ExtractErrorCode } from "./types";
 export function isHandEntryHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
   return (
-    /(^|\.)(walmart|etsy|ebay|target|bestbuy|wayfair|newegg|adidas|sephora|nordstrom|macys|homedepot|patagonia|costco|zara|asos|rei|hm|shein|aliexpress|lululemon|gymshark)\.com$/.test(
+    /(^|\.)(walmart|etsy|ebay|bestbuy|wayfair|newegg|adidas|sephora|nordstrom|macys|homedepot|patagonia|costco|zara|asos|rei|hm|shein|aliexpress|lululemon|gymshark)\.com$/.test(
       host,
     ) || /(^|\.)(trendyol|shein|aliexpress|hepsiburada)\./.test(host)
   );

@@ -952,6 +952,7 @@ assert.match(apple.description ?? "", /Camera Control/);
 
 assert.equal(isHandEntryHost("www.walmart.com"), true);
 assert.equal(isHandEntryHost("www.amazon.com"), false);
+assert.equal(isHandEntryHost("www.target.com"), false);
 
 assert.equal(isJunkProductTitle("Products"), true);
 assert.equal(isJunkProductTitle("Tasarım Telefon Kılıfları ve Fiyatları"), true);
@@ -987,6 +988,12 @@ assert.equal(isOpenHandEntryReason("blocked_address"), true);
 assert.equal(isOpenHandEntryReason("too_many_redirects"), true);
 assert.equal(isOpenHandEntryReason("thin_listing"), false);
 assert.equal(isHtmlBotWall(`<title>Hang Tight! Routing to checkout...</title>${"x".repeat(50)}`), true);
+assert.equal(
+  isHtmlBotWall(
+    `<title>Dress Up America Drum Major Costume for Toddler Boys : Target</title><meta property="og:title" content="Drum Major Costume"><script>captcha</script>${"x".repeat(50_000)}`,
+  ),
+  false,
+);
 assert.equal(isJunkProductTitle("Access to this page has been denied"), true);
 assert.equal(isJunkProductTitle("Allbirds: Sustainable Men’s Shoes, Wear-All-Day Comfort"), true);
 assert.equal(isJunkProductTitle("Allbirds Men's Shoes | Shop Sustainable Footwear for Men"), true);

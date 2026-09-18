@@ -34,6 +34,6 @@ export const HOME_FAQ = [
   {
     question: "What if the shop blocks the read?",
     answer:
-      "Some shops (Etsy, Target, Best Buy, Wayfair, Adidas, Sephora, H&M, Costco, Lululemon, Shein, Gymshark, Hepsiburada) show a captcha, login wall, or drop the request. Open Generate — the link stays filled — type the name and a short description, then write the posts.",
+      "Some shops (Etsy, Best Buy, Wayfair, Adidas, Sephora, H&M, Costco, Lululemon, Shein, Gymshark, Hepsiburada) show a captcha, login wall, or drop the request. Open Generate — the link stays filled — type the name and a short description, then write the posts.",
   },
 ] as const;
