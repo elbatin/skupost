@@ -52,7 +52,7 @@ const HOW_IT_WORKS = [
   },
   {
     title: "3. Copy or share",
-    body: "Copy for Reels, Stories, Instagram, TikTok, or ads. Day 1 through Day 7 is on the result page.",
+    body: "Copy for Reels, Stories, Instagram, TikTok, or ads.",
   },
 ] as const;
 

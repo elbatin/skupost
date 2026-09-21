@@ -6,11 +6,19 @@ import { generationOutputSchema, stageASchema, type GenerationOutput, type Stage
 import { GenerateError, ProviderError, type BrandTone } from "@/lib/ai/types";
 import type { ProductDraft } from "@/lib/extract/types";
 
-const RUN_TIMEOUT_MS = 150_000;
+const RUN_TIMEOUT_MS = 270_000;
 const STAGE_A_MAX = 600;
 const STAGE_B_MAX = 4500;
 const STAGE_A_ATTEMPT_MS = 30_000;
 const STAGE_B_ATTEMPT_MS = 90_000;
+const STAGE_B_DESCRIPTION_MAX = 500;
+
+function clipDescription(value: string | null | undefined, max = STAGE_B_DESCRIPTION_MAX): string | null {
+  if (value == null) return null;
+  const trimmed = value.trim();
+  if (trimmed.length <= max) return trimmed;
+  return trimmed.slice(0, max).trimEnd();
+}
 
 function parseJson(text: string): unknown {
   const trimmed = text.trim();
@@ -239,13 +247,17 @@ export async function generatePosts(
       STAGE_A_MAX,
       stageASchema,
     );
+    const stageBProduct: ProductDraft = {
+      ...product,
+      description: clipDescription(product.description),
+    };
     const inputText = [product.title, product.description, product.brand, product.price, product.currency]
       .filter(Boolean)
       .join(" ");
     let posts = await completeStage<GenerationOutput>(
       "B",
       stageBSystem(tone),
-      stageBUser(product, stageA),
+      stageBUser(stageBProduct, stageA),
       STAGE_B_MAX,
       generationOutputSchema,
     );
@@ -266,7 +278,7 @@ export async function generatePosts(
       posts = await completeStage<GenerationOutput>(
         "B",
         stageBSystem(tone),
-        stageBUser(product, stageA, retryNotes),
+        stageBUser(stageBProduct, stageA, retryNotes),
         STAGE_B_MAX,
         generationOutputSchema,
         1,
@@ -276,7 +288,7 @@ export async function generatePosts(
       posts = await completeStage<GenerationOutput>(
         "B",
         stageBSystem(tone),
-        stageBUser(product, stageA, PARROT_RETRY),
+        stageBUser(stageBProduct, stageA, PARROT_RETRY),
         STAGE_B_MAX,
         generationOutputSchema,
         1,
@@ -289,7 +301,7 @@ export async function generatePosts(
     const retried = await completeStage<GenerationOutput>(
       "B",
       stageBSystem(tone),
-      stageBUser(product, stageA, safetyRetryNote(firstHits)),
+      stageBUser(stageBProduct, stageA, safetyRetryNote(firstHits)),
       STAGE_B_MAX,
       generationOutputSchema,
       1,
