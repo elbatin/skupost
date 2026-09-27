@@ -1,6 +1,6 @@
 create table public.channels (
   id uuid primary key default gen_random_uuid(),
-  source text not null check (source in ('reddit', 'hn', 'directory', 'instagram')),
+  source text not null check (source in ('reddit', 'hn', 'directory', 'instagram', 'seed', 'bluesky')),
   kind text not null check (kind in ('community', 'opportunity')),
   name text not null,
   url text not null unique,

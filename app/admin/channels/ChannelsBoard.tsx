@@ -20,14 +20,13 @@ function inTab(channel: ChannelRecord, tab: TabId): boolean {
   if (channel.source === "hn") return false;
   if (tab === "posted") return channel.status === "posted";
   if (channel.status === "posted") return false;
-  if (tab === "opportunities") return channel.kind === "opportunity";
+  if (tab === "opportunities") return channel.kind === "opportunity" && channel.source !== "instagram";
   if (tab === "directories") return channel.source === "directory";
   if (tab === "eliminated") return Boolean(channel.rejectionReason) && channel.kind === "community";
   if (tab === "instagram") return channel.source === "instagram" && !channel.rejectionReason;
   return (
     channel.kind === "community" &&
-    channel.source !== "directory" &&
-    channel.source !== "instagram" &&
+    (channel.source === "reddit" || channel.source === "seed") &&
     !channel.rejectionReason
   );
 }
@@ -62,7 +61,12 @@ export function ChannelsBoard({
       if (!res.ok || !body.report) {
         setNotice(body.error?.message ?? "Tarama başarısız.");
       } else {
-        const redditNote = body.report.reddit === "not_configured" ? " Reddit yapılandırılmadı." : "";
+        const redditNote =
+          body.report.reddit === "blocked"
+            ? " Reddit sunucuyu engelledi, hazır listeyle devam edildi."
+            : body.report.reddit === "not_configured"
+              ? " Reddit yapılandırılmadı."
+              : "";
         const igNote =
           body.report.instagram === "not_configured"
             ? " Instagram yapılandırılmadı."
@@ -213,6 +217,14 @@ function ChannelCard({ channel }: { channel: ChannelRecord }) {
     comment?: string;
     dm?: string;
     showHn?: { title: string; firstComment: string };
+    platform?: string;
+    promo?: string;
+    pack?: {
+      comments: string[];
+      dm: string;
+      reelIdea: string;
+      reelCaption: string;
+    };
   };
 
   async function post(path: string, payload: unknown) {
@@ -254,6 +266,8 @@ function ChannelCard({ channel }: { channel: ChannelRecord }) {
           meta.state === "bot_protected" ? "reachable (bot-protected)" : null,
           meta.state === "dead" ? "dead" : null,
           meta.points !== undefined ? `${meta.points} puan, ${meta.comments} yorum` : null,
+          meta.platform ? meta.platform : null,
+          meta.promo ? meta.promo : null,
           channel.allowedFormat ? `izinli format: ${channel.allowedFormat}` : null,
           channel.selfPromoBanned ? "self-promo yasak" : null,
         ]
@@ -273,7 +287,25 @@ function ChannelCard({ channel }: { channel: ChannelRecord }) {
           <CopyField label="İlk yorum" value={meta.showHn.firstComment} />
         </div>
       ) : null}
-      {channel.source === "instagram" ? (
+      {meta.pack ? (
+        <div className="mt-space-4 flex flex-col gap-space-3">
+          <a
+            href={channel.url}
+            target="_blank"
+            rel="noreferrer"
+            className="w-fit rounded-md border border-border-subtle px-space-3 py-space-2 text-small"
+          >
+            Hashtag'i aç
+          </a>
+          {meta.pack.comments.map((comment, i) => (
+            <CopyField key={i} label={`Yorum ${i + 1}`} value={comment} />
+          ))}
+          <CopyField label="DM" value={meta.pack.dm} />
+          <CopyField label="Reel fikri" value={meta.pack.reelIdea} />
+          <CopyField label="Reel caption" value={meta.pack.reelCaption} />
+        </div>
+      ) : null}
+      {channel.source === "instagram" && !meta.pack ? (
         <div className="mt-space-4 flex flex-col gap-space-3">
           <CopyField label="Yorum" value={meta.comment ?? ""} />
           <CopyField label="DM" value={meta.dm ?? ""} />

@@ -28,7 +28,11 @@ export type ScoreInput = {
   recentPostTimes: number[];
   rulesText: string;
   relevance: number | null;
+  /** No live activity data. Score activity as neutral instead of eliminating the channel. */
+  activityUnknown?: boolean;
 };
+
+export const NEUTRAL_ACTIVITY = 15;
 
 export type ScoreBreakdown = {
   activity: number;
@@ -102,6 +106,24 @@ export function scoreChannel(input: ScoreInput): ScoreBreakdown {
   const activity = activityScore(input);
   const fit = promotionFitScore(input.rulesText);
   const audience = audienceScore(input.subscriberCount);
+
+  if (input.activityUnknown) {
+    const relevance = input.relevance === null ? null : Math.max(0, Math.min(30, Math.round(input.relevance)));
+    const total = relevance === null ? null : NEUTRAL_ACTIVITY + relevance + fit.score + audience;
+    return {
+      activity: NEUTRAL_ACTIVITY,
+      relevance,
+      promotionFit: fit.score,
+      audience,
+      total,
+      rejected: total !== null && total < SCORE_THRESHOLD,
+      rejectionReason: total !== null && total < SCORE_THRESHOLD ? `Score ${total} is below ${SCORE_THRESHOLD}.` : null,
+      allowedFormat: fit.allowedFormat,
+      selfPromoBanned: fit.selfPromoBanned,
+      postsLast7d: 0,
+      lastPostAgeDays: null,
+    };
+  }
 
   if (activity.stale) {
     return {

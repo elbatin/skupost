@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  NEUTRAL_ACTIVITY,
   activityScore,
   audienceScore,
   isOpportunity,
@@ -11,6 +12,8 @@ import {
   spamWarning,
 } from "../lib/channels/score.ts";
 import { classifyStatus } from "../lib/channels/directories.ts";
+import { SEED_CHANNELS } from "../lib/channels/seed.ts";
+import { IG_PUBLIC_HASHTAGS } from "../lib/channels/hashtags.ts";
 
 const now = Date.UTC(2026, 8, 27);
 
@@ -130,5 +133,26 @@ assert.ok((freshPost.total ?? 0) >= 50);
 assert.equal(isPassiveAccount(now - 20 * 86_400_000, now), true);
 assert.equal(isPassiveAccount(now - 2 * 86_400_000, now), false);
 assert.equal(isPassiveAccount(null, now), true);
+
+const seeded = scoreChannel({
+  now,
+  subscriberCount: 50_000,
+  recentPostTimes: [],
+  rulesText: "No self-promotion. No advertising.",
+  relevance: 24,
+  activityUnknown: true,
+});
+assert.equal(seeded.activity, NEUTRAL_ACTIVITY);
+assert.equal(seeded.rejected, false);
+assert.equal(seeded.lastPostAgeDays, null);
+assert.ok((seeded.total ?? 0) >= 50);
+
+assert.ok(SEED_CHANNELS.length >= 30);
+assert.equal(new Set(SEED_CHANNELS.map((c) => c.url)).size, SEED_CHANNELS.length);
+for (const channel of SEED_CHANNELS) {
+  assert.ok(channel.url.startsWith("https://"));
+  assert.ok(["allowed", "feedback-thread-only", "no-promo"].includes(channel.promo));
+}
+assert.equal(IG_PUBLIC_HASHTAGS.length, 8);
 
 console.log("channel score fixtures passed");
