@@ -18,6 +18,19 @@ export type DirectoryCopy = {
 const SKUPOST_BRIEF =
   "Skupost writes social media captions for online stores from a product link. Seller audience, plain language, no hype, no emoji, no fake statistics, never the words revolutionary or game-changer.";
 
+export const SKUPOST_FACTS =
+  "Paste one product link, get a week of posts: 3 Reels scripts, 1 carousel, 5 Stories, 2 captions (Instagram and TikTok), 2 ads. Text only. Starter is $29/mo, first month $23.20 with code LAUNCH20.";
+
+export function fitSentences(text: string, max: number): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const slice = clean.slice(0, max + 1);
+  const lastStop = Math.max(slice.lastIndexOf("."), slice.lastIndexOf("!"), slice.lastIndexOf("?"));
+  if (lastStop > 0) return slice.slice(0, lastStop + 1).trim();
+  const lastSpace = slice.lastIndexOf(" ");
+  return (lastSpace > 0 ? slice.slice(0, lastSpace) : slice.slice(0, max)).trim();
+}
+
 function parseJson(text: string): Record<string, unknown> | null {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
@@ -96,15 +109,15 @@ export async function draftForDirectory(input: { name: string; note: string }): 
   const wantsComment = /product hunt/i.test(input.name);
   try {
     const result = await complete({
-      system: `You fill out a directory submission form for a product. Reply with JSON only: {"toolName": string, "tagline": string max 60 chars, "shortDescription": string max 160 chars, "longDescription": string max 500 chars, "category": string, "tags": array of exactly 5 short strings${wantsComment ? ', "makersComment": string, the maker\'s first comment' : ""}}. ${SKUPOST_BRIEF}`,
+      system: `You fill out a directory submission form for a product. Reply with JSON only: {"toolName": string, "tagline": string max 60 chars, "shortDescription": string max 160 chars, "longDescription": string, "category": string, "tags": array of exactly 5 short strings${wantsComment ? ', "makersComment": string, the maker\'s first comment' : ""}}. Center the tagline and both descriptions on one idea: one product link becomes a full week of content. Do not describe it as only a caption generator. End every description on a complete sentence. ${SKUPOST_BRIEF} Product facts: ${SKUPOST_FACTS}`,
       user: `Directory: ${input.name}\nNotes: ${input.note}`,
       maxOutputTokens: 700,
     });
     const parsed = parseJson(result.text);
     if (!parsed) return null;
-    const tagline = String(parsed.tagline ?? "").slice(0, 60);
-    const shortDescription = String(parsed.shortDescription ?? "").slice(0, 160);
-    const longDescription = String(parsed.longDescription ?? "").slice(0, 500);
+    const tagline = fitSentences(String(parsed.tagline ?? ""), 60);
+    const shortDescription = fitSentences(String(parsed.shortDescription ?? ""), 160);
+    const longDescription = fitSentences(String(parsed.longDescription ?? ""), 500);
     if (!tagline || !shortDescription) return null;
     const tags = Array.isArray(parsed.tags) ? parsed.tags.map((t) => String(t)).slice(0, 5) : [];
     return {
@@ -116,6 +129,29 @@ export async function draftForDirectory(input: { name: string; note: string }): 
       tags,
       makersComment: wantsComment ? String(parsed.makersComment ?? "") : null,
     };
+  } catch (err) {
+    if (err instanceof ProviderError && err.code === "not_configured") return null;
+    throw err;
+  }
+}
+
+export type ShowHnCopy = { title: string; firstComment: string };
+
+export async function draftShowHn(): Promise<ShowHnCopy | null> {
+  try {
+    const result = await complete({
+      system: `Reply with JSON only: {"title": string, "firstComment": string}. "title" is a Hacker News submission title that starts with "Show HN:" and stays under 80 characters. "firstComment" is the maker's first comment: what it does, how it works, what it costs. ${SKUPOST_BRIEF} Facts: ${SKUPOST_FACTS}`,
+      user: "Write the Show HN submission for Skupost.",
+      maxOutputTokens: 500,
+    });
+    const parsed = parseJson(result.text);
+    let title = String(parsed?.title ?? "").trim();
+    if (!title) return null;
+    if (!/^show hn:/i.test(title)) title = `Show HN: ${title}`;
+    title = fitSentences(title, 80);
+    const firstComment = String(parsed?.firstComment ?? "").trim();
+    if (!firstComment) return null;
+    return { title, firstComment };
   } catch (err) {
     if (err instanceof ProviderError && err.code === "not_configured") return null;
     throw err;
