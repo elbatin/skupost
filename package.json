@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:extract": "node --experimental-strip-types scripts/extract-fixtures.mjs"
+    "test:extract": "node --experimental-strip-types scripts/extract-fixtures.mjs",
+    "test:channels": "node --experimental-strip-types scripts/channel-score-fixtures.mjs"
   },
   "dependencies": {
     "@polar-sh/sdk": "^0.49.0",
