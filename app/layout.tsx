@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { Bricolage_Grotesque, IBM_Plex_Mono, Source_Sans_3 } from "next/font/google";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { configuredSiteOrigin } from "@/lib/http/site-url";
 import "./globals.css";
 
-const siteUrl = "https://skupost.com";
+const siteUrl = configuredSiteOrigin() ?? "https://www.skupost.com";
 
 const display = Bricolage_Grotesque({
   subsets: ["latin"],

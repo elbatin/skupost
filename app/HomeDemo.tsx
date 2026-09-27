@@ -340,7 +340,7 @@ export function HomeDemo({
                 variant="url"
                 value={link}
                 onChange={(event) => setLink(event.target.value)}
-                placeholder="https://www.amazon.com/dp/…"
+                placeholder="https://www.allbirds.com/products/mens-tree-runners"
                 required
                 disabled={phase === "reading" || phase === "writing"}
               />

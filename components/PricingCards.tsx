@@ -52,13 +52,9 @@ function PlanPrice({ list, showLaunch }: { list: number; showLaunch: boolean }) 
   }
   return (
     <div className="mt-space-4">
-      <p className="font-heading text-h1 font-bold">
-        ${launchAmount(list)}
-        <span className="ml-space-1 text-small font-normal">/month</span>
-      </p>
+      <p className="font-heading text-h1 font-bold">${launchAmount(list)}</p>
       <p className="mt-space-1 text-small">
-        <span className="line-through">${list}</span> was the list price. {LAUNCH_DISCOUNT_CODE}{" "}
-        is applied at checkout.
+        first month, then ${list}/month. {LAUNCH_DISCOUNT_CODE} applies to the first invoice only.
       </p>
     </div>
   );
@@ -77,9 +73,9 @@ export function PricingCards({
     <div className="flex w-full flex-col gap-space-5">
       {currentPlan === "free" ? (
         <p className="text-center text-small">
-          Launch: {LAUNCH_DISCOUNT_PERCENT}% off Starter and Pro. Code{" "}
-          <span className="font-semibold">{LAUNCH_DISCOUNT_CODE}</span> is
-          applied at checkout.
+          Launch: {LAUNCH_DISCOUNT_PERCENT}% off the first month of Starter and Pro. Code{" "}
+          <span className="font-semibold">{LAUNCH_DISCOUNT_CODE}</span> applies to the first
+          invoice only.
         </p>
       ) : null}
       <div className="grid w-full items-stretch gap-space-5 sm:grid-cols-2">

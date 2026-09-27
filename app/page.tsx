@@ -7,25 +7,39 @@ import { getBillingPlan } from "@/lib/billing/entitlement";
 import { HOME_FAQ } from "@/lib/home-faq";
 import { createClient } from "@/lib/supabase/server";
 import type { BrandTone } from "@/lib/ai/types";
+import { configuredSiteOrigin } from "@/lib/http/site-url";
 import {
   LAUNCH_DISCOUNT_CODE,
+  LIST_PRICE_PRO,
   LIST_PRICE_STARTER,
-  launchAmount,
+  launchThenList,
 } from "@/lib/polar/launch-offer";
+
+const siteUrl = configuredSiteOrigin() ?? "https://www.skupost.com";
 
 const softwareJsonLd = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   name: "Skupost",
   description: "Paste a product link. Get a week of social posts.",
-  url: "https://skupost.com",
+  url: siteUrl,
   applicationCategory: "BusinessApplication",
-  offers: {
-    "@type": "Offer",
-    price: launchAmount(LIST_PRICE_STARTER),
-    priceCurrency: "USD",
-    description: `${LAUNCH_DISCOUNT_CODE} launch price`,
-  },
+  offers: [
+    {
+      "@type": "Offer",
+      name: "Starter",
+      price: LIST_PRICE_STARTER,
+      priceCurrency: "USD",
+      description: `${LAUNCH_DISCOUNT_CODE}: ${launchThenList(LIST_PRICE_STARTER)}`,
+    },
+    {
+      "@type": "Offer",
+      name: "Pro",
+      price: LIST_PRICE_PRO,
+      priceCurrency: "USD",
+      description: `${LAUNCH_DISCOUNT_CODE}: ${launchThenList(LIST_PRICE_PRO)}`,
+    },
+  ],
 };
 
 const faqJsonLd = {

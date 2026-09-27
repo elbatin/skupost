@@ -12,13 +12,14 @@ Each generation includes:
 - 2 ads
 
 Plans:
-- Starter: $29 for 30 generations each period
-- Pro: $79 for 150 generations each period
+- Starter: $23.20 your first month, then $29/month, for 30 generations each period
+- Pro: $63.20 first month, then $79/month, for 150 generations each period
+- Code LAUNCH20 applies to the first invoice only
 - Signed-in accounts: 3 free generations before a paid plan
 - Unsigned demo: 1 generation per network in 24 hours on the landing page
 
-Pricing: https://skupost.vercel.app/pricing
-Site: https://skupost.vercel.app
+Pricing: https://www.skupost.com/pricing
+Site: https://www.skupost.com
 
 FAQ
 
@@ -29,7 +30,7 @@ Q: Does it create images or video?
 A: No. Skupost writes text only. It does not generate images or video.
 
 Q: How much does it cost?
-A: Starter is $29 for 30 generations each period. Pro is $79 for 150 generations each period. Signed-in accounts also have 3 free generations before a paid plan.
+A: Starter is $23.20 your first month, then $29/month, for 30 generations each period. Pro is $63.20 first month, then $79/month, for 150 generations each period. Code LAUNCH20 applies to the first invoice only. Signed-in accounts also have 3 free generations before a paid plan.
 
 Q: Can I try it without signing up?
 A: Yes. The landing page runs one unsigned demo per network in 24 hours. Sign up to see all 13 posts and keep generating.

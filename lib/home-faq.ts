@@ -2,7 +2,7 @@ import {
   LAUNCH_DISCOUNT_CODE,
   LIST_PRICE_PRO,
   LIST_PRICE_STARTER,
-  launchAmount,
+  launchThenList,
 } from "@/lib/polar/launch-offer";
 
 export const HOME_FAQ = [
@@ -19,7 +19,7 @@ export const HOME_FAQ = [
   {
     question: "How much does it cost?",
     answer:
-      `Starter is $${launchAmount(LIST_PRICE_STARTER)} for 30 generations each period (list $${LIST_PRICE_STARTER}). Pro is $${launchAmount(LIST_PRICE_PRO)} for 150 (list $${LIST_PRICE_PRO}). Signed-in accounts also have 3 free generations before a paid plan. Code ${LAUNCH_DISCOUNT_CODE} is applied at checkout.`,
+      `Starter is ${launchThenList(LIST_PRICE_STARTER)} for 30 generations each period. Pro is ${launchThenList(LIST_PRICE_PRO)} for 150. Signed-in accounts also have 3 free generations before a paid plan. Code ${LAUNCH_DISCOUNT_CODE} applies to the first invoice only.`,
   },
   {
     question: "Can I try it without signing up?",

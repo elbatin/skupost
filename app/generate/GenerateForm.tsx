@@ -446,7 +446,7 @@ export function GenerateForm({
               setErrorCode(null);
             }
           }}
-          placeholder="https://www.amazon.com/dp/…"
+          placeholder="https://www.allbirds.com/products/mens-tree-runners"
           disabled={extracting}
         />
         <Button
