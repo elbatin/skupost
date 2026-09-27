@@ -86,7 +86,17 @@ export const DIRECTORIES: Directory[] = [
   },
 ];
 
-export type DirectoryCheck = Directory & { up: boolean; status: number | null };
+export type DirectoryState = "up" | "bot_protected" | "dead";
+
+export type DirectoryCheck = Directory & { state: DirectoryState; status: number | null };
+
+const DEAD_STATUSES = new Set([404, 410]);
+
+export function classifyStatus(status: number | null): DirectoryState {
+  if (status === null || DEAD_STATUSES.has(status)) return "dead";
+  if (status === 403 || status === 429 || status === 503) return "bot_protected";
+  return "up";
+}
 
 const CHECK_TIMEOUT_MS = 8_000;
 
@@ -102,9 +112,9 @@ export async function checkDirectories(
           signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
           headers: { "user-agent": "skupost-channel-finder" },
         });
-        return { ...dir, up: res.status === 200, status: res.status };
+        return { ...dir, state: classifyStatus(res.status), status: res.status };
       } catch {
-        return { ...dir, up: false, status: null };
+        return { ...dir, state: "dead", status: null };
       }
     }),
   );

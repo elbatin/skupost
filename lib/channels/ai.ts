@@ -5,6 +5,19 @@ const BANNED = ["revolutionary", "game-changer", "game changer"];
 
 export type Draft = { title: string; body: string };
 
+export type DirectoryCopy = {
+  toolName: string;
+  tagline: string;
+  shortDescription: string;
+  longDescription: string;
+  category: string;
+  tags: string[];
+  makersComment: string | null;
+};
+
+const SKUPOST_BRIEF =
+  "Skupost writes social media captions for online stores from a product link. Seller audience, plain language, no hype, no emoji, no fake statistics, never the words revolutionary or game-changer.";
+
 function parseJson(text: string): Record<string, unknown> | null {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
@@ -73,6 +86,56 @@ export async function draftForOpportunity(input: {
       maxOutputTokens: 600,
     });
     return cleanDraft(parseJson(result.text));
+  } catch (err) {
+    if (err instanceof ProviderError && err.code === "not_configured") return null;
+    throw err;
+  }
+}
+
+export async function draftForDirectory(input: { name: string; note: string }): Promise<DirectoryCopy | null> {
+  const wantsComment = /product hunt/i.test(input.name);
+  try {
+    const result = await complete({
+      system: `You fill out a directory submission form for a product. Reply with JSON only: {"toolName": string, "tagline": string max 60 chars, "shortDescription": string max 160 chars, "longDescription": string max 500 chars, "category": string, "tags": array of exactly 5 short strings${wantsComment ? ', "makersComment": string, the maker\'s first comment' : ""}}. ${SKUPOST_BRIEF}`,
+      user: `Directory: ${input.name}\nNotes: ${input.note}`,
+      maxOutputTokens: 700,
+    });
+    const parsed = parseJson(result.text);
+    if (!parsed) return null;
+    const tagline = String(parsed.tagline ?? "").slice(0, 60);
+    const shortDescription = String(parsed.shortDescription ?? "").slice(0, 160);
+    const longDescription = String(parsed.longDescription ?? "").slice(0, 500);
+    if (!tagline || !shortDescription) return null;
+    const tags = Array.isArray(parsed.tags) ? parsed.tags.map((t) => String(t)).slice(0, 5) : [];
+    return {
+      toolName: String(parsed.toolName ?? "Skupost"),
+      tagline,
+      shortDescription,
+      longDescription,
+      category: String(parsed.category ?? ""),
+      tags,
+      makersComment: wantsComment ? String(parsed.makersComment ?? "") : null,
+    };
+  } catch (err) {
+    if (err instanceof ProviderError && err.code === "not_configured") return null;
+    throw err;
+  }
+}
+
+export type InstagramDrafts = { comment: string; dm: string };
+
+export async function draftForInstagram(input: { caption: string; hashtag: string }): Promise<InstagramDrafts | null> {
+  try {
+    const result = await complete({
+      system: `Reply with JSON only: {"comment": string, "dm": string}. "comment" is a natural, useful comment on the post: a real observation about the product, not an advertisement. "dm" is a single short paragraph. ${SKUPOST_BRIEF} Mention Skupost only if it genuinely fits, and never in the comment.`,
+      user: `Hashtag: #${input.hashtag}\nPost caption:\n${input.caption.slice(0, 800)}`,
+      maxOutputTokens: 400,
+    });
+    const parsed = parseJson(result.text);
+    const comment = String(parsed?.comment ?? "").trim();
+    const dm = String(parsed?.dm ?? "").trim();
+    if (!comment || !dm) return null;
+    return { comment, dm };
   } catch (err) {
     if (err instanceof ProviderError && err.code === "not_configured") return null;
     throw err;

@@ -3,10 +3,14 @@ import {
   activityScore,
   audienceScore,
   isOpportunity,
+  isPassiveAccount,
   promotionFitScore,
   scoreChannel,
+  scoreInstagramPost,
+  sellerSignalCount,
   spamWarning,
 } from "../lib/channels/score.ts";
+import { classifyStatus } from "../lib/channels/directories.ts";
 
 const now = Date.UTC(2026, 8, 27);
 
@@ -88,5 +92,43 @@ assert.equal(isOpportunity(now - 80 * 3_600_000, now), false);
 assert.equal(spamWarning(null, now), false);
 assert.equal(spamWarning(now - 3 * 86_400_000, now), true);
 assert.equal(spamWarning(now - 20 * 86_400_000, now), false);
+
+assert.equal(classifyStatus(200), "up");
+assert.equal(classifyStatus(301), "up");
+assert.equal(classifyStatus(403), "bot_protected");
+assert.equal(classifyStatus(429), "bot_protected");
+assert.equal(classifyStatus(503), "bot_protected");
+assert.equal(classifyStatus(404), "dead");
+assert.equal(classifyStatus(410), "dead");
+assert.equal(classifyStatus(null), "dead");
+
+assert.equal(sellerSignalCount("handmade shop, new product, link in bio"), 4);
+assert.equal(sellerSignalCount("just a sunset photo"), 0);
+
+const oldPost = scoreInstagramPost({
+  now,
+  postedAt: now - 96 * 3_600_000,
+  likeCount: 500,
+  commentCount: 40,
+  caption: "new product drop, link in bio",
+  relevance: 25,
+});
+assert.equal(oldPost.rejected, true);
+assert.match(oldPost.rejectionReason ?? "", /72 hours/);
+
+const freshPost = scoreInstagramPost({
+  now,
+  postedAt: now - 5 * 3_600_000,
+  likeCount: 200,
+  commentCount: 30,
+  caption: "handmade shop, new product, link in bio",
+  relevance: 28,
+});
+assert.equal(freshPost.rejected, false);
+assert.ok((freshPost.total ?? 0) >= 50);
+
+assert.equal(isPassiveAccount(now - 20 * 86_400_000, now), true);
+assert.equal(isPassiveAccount(now - 2 * 86_400_000, now), false);
+assert.equal(isPassiveAccount(null, now), true);
 
 console.log("channel score fixtures passed");

@@ -9,7 +9,8 @@ const TABS = [
   { id: "opportunities", label: "Fırsatlar" },
   { id: "channels", label: "Kanallar" },
   { id: "directories", label: "Dizinler" },
-  { id: "rejected", label: "Elendi" },
+  { id: "instagram", label: "Instagram" },
+  { id: "eliminated", label: "Elendi" },
   { id: "posted", label: "Paylaşıldı" },
 ] as const;
 
@@ -20,19 +21,27 @@ function inTab(channel: ChannelRecord, tab: TabId): boolean {
   if (channel.status === "posted") return false;
   if (tab === "opportunities") return channel.kind === "opportunity";
   if (tab === "directories") return channel.source === "directory";
-  if (tab === "rejected") return Boolean(channel.rejectionReason) && channel.kind === "community";
-  return channel.kind === "community" && channel.source !== "directory" && !channel.rejectionReason;
+  if (tab === "eliminated") return Boolean(channel.rejectionReason) && channel.kind === "community";
+  if (tab === "instagram") return channel.source === "instagram" && !channel.rejectionReason;
+  return (
+    channel.kind === "community" &&
+    channel.source !== "directory" &&
+    channel.source !== "instagram" &&
+    !channel.rejectionReason
+  );
 }
 
 export function ChannelsBoard({
   channels,
   tab,
   redditConfigured,
+  instagramConfigured,
   dbConfigured,
 }: {
   channels: ChannelRecord[];
   tab: TabId;
   redditConfigured: boolean;
+  instagramConfigured: boolean;
   dbConfigured: boolean;
 }) {
   const router = useRouter();
@@ -45,12 +54,21 @@ export function ChannelsBoard({
     setNotice(null);
     try {
       const res = await fetch("/api/admin/channels/scan", { method: "POST" });
-      const body = (await res.json()) as { report?: { written: number; reddit: string }; error?: { message: string } };
+      const body = (await res.json()) as {
+        report?: { written: number; reddit: string; instagram: string; instagramRemaining: number | null };
+        error?: { message: string };
+      };
       if (!res.ok || !body.report) {
         setNotice(body.error?.message ?? "Tarama başarısız.");
       } else {
         const redditNote = body.report.reddit === "not_configured" ? " Reddit yapılandırılmadı." : "";
-        setNotice(`${body.report.written} kayıt güncellendi.${redditNote}`);
+        const igNote =
+          body.report.instagram === "not_configured"
+            ? " Instagram yapılandırılmadı."
+            : body.report.instagramRemaining !== null
+              ? ` Instagram haftalık hak: ${body.report.instagramRemaining}.`
+              : "";
+        setNotice(`${body.report.written} kayıt güncellendi.${redditNote}${igNote}`);
         router.refresh();
       }
     } catch {
@@ -92,6 +110,11 @@ export function ChannelsBoard({
           Reddit yapılandırılmadı. REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET ve REDDIT_USER_AGENT eksik.
         </p>
       ) : null}
+      {!instagramConfigured ? (
+        <p className="text-small text-ink/70">
+          Instagram yapılandırılmadı. META_APP_ID, META_APP_SECRET, IG_BUSINESS_ACCOUNT_ID ve IG_ACCESS_TOKEN eksik.
+        </p>
+      ) : null}
       {!dbConfigured ? <p className="text-small text-ink/70">Veritabanı yapılandırılmadı.</p> : null}
       {notice ? <p className="text-small text-ink">{notice}</p> : null}
 
@@ -108,12 +131,86 @@ export function ChannelsBoard({
   );
 }
 
+function CopyField({ label, value }: { label: string; value: string }) {
+  const [text, setText] = useState(value);
+  const [copied, setCopied] = useState(false);
+  return (
+    <label className="flex flex-col gap-space-1">
+      <span className="font-mono text-mono-label uppercase tracking-[0.12em] text-ink/70">{label}</span>
+      <span className="flex gap-space-2">
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={Math.min(6, Math.max(1, Math.ceil(text.length / 80)))}
+          className="w-full rounded-md border border-border-subtle bg-paper px-space-3 py-space-2 text-small"
+        />
+        <button
+          type="button"
+          onClick={async () => {
+            await navigator.clipboard.writeText(text);
+            setCopied(true);
+          }}
+          className="shrink-0 rounded-md border border-border-subtle px-space-3 py-space-2 text-small"
+        >
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </span>
+    </label>
+  );
+}
+
+function DirectoryCopyFields({
+  copy,
+}: {
+  copy: NonNullable<ReturnType<typeof readCopy>>;
+}) {
+  return (
+    <div className="mt-space-4 flex flex-col gap-space-3">
+      <CopyField label="Tool adı" value={copy.toolName} />
+      <CopyField label="Tagline (60)" value={copy.tagline} />
+      <CopyField label="Kısa açıklama (160)" value={copy.shortDescription} />
+      <CopyField label="Uzun açıklama (500)" value={copy.longDescription} />
+      <CopyField label="Kategori" value={copy.category} />
+      <CopyField label="Etiketler" value={copy.tags.join(", ")} />
+      {copy.makersComment ? <CopyField label="Maker's first comment" value={copy.makersComment} /> : null}
+    </div>
+  );
+}
+
+function readCopy(channel: ChannelRecord) {
+  return (
+    channel.meta as {
+      copy?: {
+        toolName: string;
+        tagline: string;
+        shortDescription: string;
+        longDescription: string;
+        category: string;
+        tags: string[];
+        makersComment: string | null;
+      } | null;
+    }
+  ).copy;
+}
+
 function ChannelCard({ channel }: { channel: ChannelRecord }) {
   const [title, setTitle] = useState(channel.draftTitle);
   const [body, setBody] = useState(channel.draftBody);
   const [warning, setWarning] = useState(channel.recentPostWarning);
   const [message, setMessage] = useState<string | null>(null);
-  const meta = channel.meta as { pricing?: string; up?: boolean; submitUrl?: string; postsLast7d?: number };
+  const meta = channel.meta as {
+    pricing?: string;
+    state?: "up" | "bot_protected" | "dead";
+    submitUrl?: string;
+    postsLast7d?: number;
+    emptyReason?: string | null;
+    points?: number;
+    comments?: number;
+    likeCount?: number;
+    commentCount?: number;
+    comment?: string;
+    dm?: string;
+  };
 
   async function post(path: string, payload: unknown) {
     setMessage(null);
@@ -151,7 +248,9 @@ function ChannelCard({ channel }: { channel: ChannelRecord }) {
           channel.subscribers ? `${channel.subscribers.toLocaleString("en-US")} abone` : null,
           meta.postsLast7d !== undefined ? `son 7 gün: ${meta.postsLast7d} post` : null,
           meta.pricing ? meta.pricing : null,
-          meta.up === false ? "sayfa kapalı" : null,
+          meta.state === "bot_protected" ? "reachable (bot-protected)" : null,
+          meta.state === "dead" ? "dead" : null,
+          meta.points !== undefined ? `${meta.points} puan, ${meta.comments} yorum` : null,
           channel.allowedFormat ? `izinli format: ${channel.allowedFormat}` : null,
           channel.selfPromoBanned ? "self-promo yasak" : null,
         ]
@@ -162,6 +261,25 @@ function ChannelCard({ channel }: { channel: ChannelRecord }) {
       {channel.relevanceReason ? <p className="mt-space-2 text-small">{channel.relevanceReason}</p> : null}
       {channel.rejectionReason ? (
         <p className="mt-space-2 text-small text-ink">Elendi: {channel.rejectionReason}</p>
+      ) : null}
+      {meta.emptyReason ? <p className="mt-space-2 text-small text-ink">{meta.emptyReason}</p> : null}
+      {readCopy(channel) ? <DirectoryCopyFields copy={readCopy(channel) as NonNullable<ReturnType<typeof readCopy>>} /> : null}
+      {channel.source === "instagram" ? (
+        <div className="mt-space-4 flex flex-col gap-space-3">
+          <CopyField label="Yorum" value={meta.comment ?? ""} />
+          <CopyField label="DM" value={meta.dm ?? ""} />
+          <p className="text-small text-ink/70">
+            {meta.likeCount ?? 0} beğeni · {meta.commentCount ?? 0} yorum
+          </p>
+          <a
+            href={channel.url}
+            target="_blank"
+            rel="noreferrer"
+            className="w-fit rounded-md border border-border-subtle px-space-3 py-space-2 text-small"
+          >
+            Open post
+          </a>
+        </div>
       ) : null}
       {warning ? (
         <p className="mt-space-2 text-small text-ink">

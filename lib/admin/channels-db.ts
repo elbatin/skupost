@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { spamWarning, SPAM_WINDOW_DAYS } from "@/lib/channels/score";
 
-export type ChannelSource = "reddit" | "hn" | "directory";
+export type ChannelSource = "reddit" | "hn" | "directory" | "instagram";
 export type ChannelKind = "community" | "opportunity";
 export type ChannelState = "new" | "posted" | "skipped";
 
@@ -117,6 +117,23 @@ function mapRow(
     statusAt: status?.created_at ?? null,
     recentPostWarning,
   };
+}
+
+export async function hashtagsUsedSince(sinceIso: string): Promise<string[]> {
+  const supabase = admin();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("channels")
+    .select("meta")
+    .eq("source", "instagram")
+    .gte("scanned_at", sinceIso);
+  if (error) throw new Error(error.message);
+  const tags = new Set<string>();
+  for (const row of data ?? []) {
+    const tag = (row.meta as { hashtag?: string } | null)?.hashtag;
+    if (tag) tags.add(tag.toLowerCase());
+  }
+  return [...tags];
 }
 
 export async function listChannels(): Promise<ChannelRecord[] | null> {
