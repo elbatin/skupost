@@ -1,8 +1,7 @@
 import { captureRouteError } from "@/lib/sentry";
 import { upsertChannels, type ChannelUpsert } from "@/lib/admin/channels-db";
-import { draftForChannel, draftForDirectory, draftForOpportunity, scoreRelevance } from "@/lib/channels/ai";
+import { draftForChannel, draftForDirectory, draftForOpportunity, draftShowHn, scoreRelevance } from "@/lib/channels/ai";
 import { checkDirectories } from "@/lib/channels/directories";
-import { scanHn } from "@/lib/channels/hn";
 import { scanInstagram } from "@/lib/channels/instagram";
 import { scanReddit } from "@/lib/channels/reddit";
 import { isOpportunity, scoreChannel, scoreInstagramPost } from "@/lib/channels/score";
@@ -11,7 +10,7 @@ import { draftForInstagram } from "@/lib/channels/ai";
 
 export type ScanReport = {
   reddit: "ok" | "not_configured" | "failed";
-  hn: "ok" | "failed";
+  hn: "off";
   directories: "ok" | "failed";
   instagram: "ok" | "not_configured" | "failed";
   instagramRemaining: number | null;
@@ -25,7 +24,7 @@ const DRAFT_LIMIT = 12;
 export async function runScan(): Promise<ScanReport> {
   const report: ScanReport = {
     reddit: "ok",
-    hn: "ok",
+    hn: "off",
     directories: "ok",
     instagram: "ok",
     instagramRemaining: null,
@@ -112,36 +111,6 @@ export async function runScan(): Promise<ScanReport> {
     }
   }
 
-  const hn = await scanHn().catch((err: unknown) => {
-    report.hn = "failed";
-    report.errors.push(`hn:${String(err)}`);
-    captureRouteError("channel_scan_hn", {}, err);
-    return null;
-  });
-  if (hn) {
-    report.errors.push(...hn.errors);
-    if (hn.hits.length === 0) {
-      items.push({
-        source: "hn",
-        kind: "community",
-        name: "Hacker News",
-        url: "https://news.ycombinator.com",
-        description: hn.emptyReason ?? "No results.",
-        meta: { emptyReason: hn.emptyReason },
-      });
-    }
-    for (const hit of hn.hits) {
-      items.push({
-        source: "hn",
-        kind: hit.askHn ? "opportunity" : "community",
-        name: hit.title || "Hacker News",
-        url: hit.url,
-        description: hit.askHn ? "Ask HN thread" : "Discussion",
-        meta: { points: hit.points, comments: hit.comments, askHn: hit.askHn, postedAt: hit.createdAtMs },
-      });
-    }
-  }
-
   const directories = await checkDirectories().catch((err: unknown) => {
     report.directories = "failed";
     report.errors.push(`directories:${String(err)}`);
@@ -173,6 +142,25 @@ export async function runScan(): Promise<ScanReport> {
             : null,
       });
     }
+
+    const showHn = await draftShowHn().catch((err: unknown) => {
+      report.errors.push(`show-hn:${String(err)}`);
+      return null;
+    });
+    items.push({
+      source: "directory",
+      kind: "community",
+      name: "Show HN",
+      url: "https://news.ycombinator.com/submit",
+      description: "Hacker News submission. Title plus the maker's first comment.",
+      meta: {
+        submitUrl: "https://news.ycombinator.com/submit",
+        pricing: "free",
+        state: "up",
+        status: 200,
+        showHn: showHn ?? { title: "", firstComment: "" },
+      },
+    });
   }
 
   const weekAgoIso = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();

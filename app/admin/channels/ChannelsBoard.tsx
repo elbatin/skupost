@@ -17,6 +17,7 @@ const TABS = [
 export type TabId = (typeof TABS)[number]["id"];
 
 function inTab(channel: ChannelRecord, tab: TabId): boolean {
+  if (channel.source === "hn") return false;
   if (tab === "posted") return channel.status === "posted";
   if (channel.status === "posted") return false;
   if (tab === "opportunities") return channel.kind === "opportunity";
@@ -180,8 +181,9 @@ function DirectoryCopyFields({
 function readCopy(channel: ChannelRecord) {
   return (
     channel.meta as {
-      copy?: {
-        toolName: string;
+    showHn?: { title: string; firstComment: string };
+    copy?: {
+      toolName: string;
         tagline: string;
         shortDescription: string;
         longDescription: string;
@@ -210,6 +212,7 @@ function ChannelCard({ channel }: { channel: ChannelRecord }) {
     commentCount?: number;
     comment?: string;
     dm?: string;
+    showHn?: { title: string; firstComment: string };
   };
 
   async function post(path: string, payload: unknown) {
@@ -264,6 +267,12 @@ function ChannelCard({ channel }: { channel: ChannelRecord }) {
       ) : null}
       {meta.emptyReason ? <p className="mt-space-2 text-small text-ink">{meta.emptyReason}</p> : null}
       {readCopy(channel) ? <DirectoryCopyFields copy={readCopy(channel) as NonNullable<ReturnType<typeof readCopy>>} /> : null}
+      {meta.showHn ? (
+        <div className="mt-space-4 flex flex-col gap-space-3">
+          <CopyField label="Başlık (80, Show HN:)" value={meta.showHn.title} />
+          <CopyField label="İlk yorum" value={meta.showHn.firstComment} />
+        </div>
+      ) : null}
       {channel.source === "instagram" ? (
         <div className="mt-space-4 flex flex-col gap-space-3">
           <CopyField label="Yorum" value={meta.comment ?? ""} />
