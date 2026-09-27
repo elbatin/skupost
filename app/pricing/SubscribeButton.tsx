@@ -56,12 +56,21 @@ export function SubscribeButton({
         }
       }
       if (!response.ok || !payload.url) {
-        setError(payload.error?.message ?? `Checkout could not start. Try ${label} again in a minute.`);
+        setError(
+          payload.error?.message ??
+            (action === "upgrade"
+              ? "Couldn't open the upgrade. Email hello@skupost.com and we'll switch your plan."
+              : `Checkout could not start. Try ${label} again in a minute.`),
+        );
         return;
       }
       window.location.assign(payload.url);
     } catch {
-      setError(`Checkout could not start. Try ${label} again in a minute.`);
+      setError(
+        action === "upgrade"
+          ? "Couldn't open the upgrade. Email hello@skupost.com and we'll switch your plan."
+          : `Checkout could not start. Try ${label} again in a minute.`,
+      );
     } finally {
       setBusy(false);
     }

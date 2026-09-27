@@ -10,13 +10,22 @@ import { captureRouteError } from "@/lib/sentry";
 import { csrfRejected, sameOriginMutatingRequest } from "@/lib/http/csrf";
 import { publicSiteOrigin } from "@/lib/http/site-url";
 
-function checkoutFailed(extra?: Record<string, unknown>, cause?: unknown) {
-  captureRouteError("checkout_failed", extra, cause);
+const UPGRADE_FAILED_MESSAGE =
+  "Couldn't open the upgrade. Email hello@skupost.com and we'll switch your plan.";
+
+function checkoutFailed(
+  extra?: Record<string, unknown>,
+  cause?: unknown,
+  upgrading = false,
+) {
+  captureRouteError(upgrading ? "upgrade_failed" : "checkout_failed", extra, cause);
   return Response.json(
     {
       error: {
-        code: "checkout_failed",
-        message: "Checkout could not start. Try Subscribe again in a minute.",
+        code: upgrading ? "upgrade_failed" : "checkout_failed",
+        message: upgrading
+          ? UPGRADE_FAILED_MESSAGE
+          : "Checkout could not start. Try Subscribe again in a minute.",
       },
     },
     { status: 502 },
@@ -70,10 +79,12 @@ export async function POST(request: Request) {
     );
   }
 
+  const upgrading = current === "starter" && plan === "pro";
+
   const productId = productIdForPlan(plan);
   const polar = polarClient();
   if (!polar || !productId || !polarEnv.accessToken) {
-    return checkoutFailed({ reason: "polar_not_configured" });
+    return checkoutFailed({ reason: "polar_not_configured", plan, current }, undefined, upgrading);
   }
 
   const origin = publicSiteOrigin(request);
@@ -92,18 +103,25 @@ export async function POST(request: Request) {
       try {
         checkout = await polar.checkouts.create({ ...base, discountId });
         applied = true;
-      } catch {
+      } catch (discountError) {
+        if (upgrading) {
+          captureRouteError(
+            "upgrade_failed",
+            { reason: "discount_checkout_rejected", plan, current },
+            discountError,
+          );
+        }
         checkout = await polar.checkouts.create(base);
       }
     } else {
       checkout = await polar.checkouts.create(base);
     }
     if (!checkout.url) {
-      return checkoutFailed({ reason: "missing_checkout_url" });
+      return checkoutFailed({ reason: "missing_checkout_url", plan, current }, undefined, upgrading);
     }
     const url = applied ? checkout.url : withLaunchDiscountCode(checkout.url);
     return Response.json({ url });
   } catch (error) {
-    return checkoutFailed({ reason: "polar_checkout_throw" }, error);
+    return checkoutFailed({ reason: "polar_checkout_throw", plan, current }, error, upgrading);
   }
 }
