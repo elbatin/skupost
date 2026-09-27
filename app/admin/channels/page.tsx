@@ -4,7 +4,7 @@ import { listChannels } from "@/lib/admin/channels-db";
 import { requireAdmin } from "@/lib/admin/guard";
 import { ChannelsBoard, type TabId } from "./ChannelsBoard";
 
-const TABS: TabId[] = ["opportunities", "channels", "directories", "rejected", "posted"];
+const TABS: TabId[] = ["opportunities", "channels", "directories", "instagram", "eliminated", "posted"];
 
 export default async function ChannelsPage({
   searchParams,
@@ -33,6 +33,12 @@ export default async function ChannelsPage({
         tab={tab}
         redditConfigured={Boolean(
           process.env.REDDIT_CLIENT_ID && process.env.REDDIT_CLIENT_SECRET && process.env.REDDIT_USER_AGENT,
+        )}
+        instagramConfigured={Boolean(
+          process.env.META_APP_ID &&
+            process.env.META_APP_SECRET &&
+            process.env.IG_BUSINESS_ACCOUNT_ID &&
+            process.env.IG_ACCESS_TOKEN,
         )}
         dbConfigured={channels !== null}
       />

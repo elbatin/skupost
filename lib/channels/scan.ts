@@ -1,15 +1,20 @@
 import { captureRouteError } from "@/lib/sentry";
 import { upsertChannels, type ChannelUpsert } from "@/lib/admin/channels-db";
-import { draftForChannel, draftForOpportunity, scoreRelevance } from "@/lib/channels/ai";
+import { draftForChannel, draftForDirectory, draftForOpportunity, scoreRelevance } from "@/lib/channels/ai";
 import { checkDirectories } from "@/lib/channels/directories";
 import { scanHn } from "@/lib/channels/hn";
+import { scanInstagram } from "@/lib/channels/instagram";
 import { scanReddit } from "@/lib/channels/reddit";
-import { isOpportunity, scoreChannel } from "@/lib/channels/score";
+import { isOpportunity, scoreChannel, scoreInstagramPost } from "@/lib/channels/score";
+import { hashtagsUsedSince } from "@/lib/admin/channels-db";
+import { draftForInstagram } from "@/lib/channels/ai";
 
 export type ScanReport = {
   reddit: "ok" | "not_configured" | "failed";
   hn: "ok" | "failed";
   directories: "ok" | "failed";
+  instagram: "ok" | "not_configured" | "failed";
+  instagramRemaining: number | null;
   written: number;
   errors: string[];
 };
@@ -22,6 +27,8 @@ export async function runScan(): Promise<ScanReport> {
     reddit: "ok",
     hn: "ok",
     directories: "ok",
+    instagram: "ok",
+    instagramRemaining: null,
     written: 0,
     errors: [],
   };
@@ -113,18 +120,26 @@ export async function runScan(): Promise<ScanReport> {
   });
   if (hn) {
     report.errors.push(...hn.errors);
-    items.push({
-      source: "hn",
-      kind: "community",
-      name: "Hacker News — Show HN",
-      url: "https://news.ycombinator.com/show",
-      description: hn.showHnOpen
-        ? "Recent Show HN posts exist for this topic."
-        : "No recent Show HN posts matched.",
-      scoreTotal: hn.showHnOpen ? 60 : 30,
-      rejectionReason: hn.showHnOpen ? null : "No recent Show HN discussion matched the topic.",
-      meta: { hits: hn.hits.slice(0, 10) },
-    });
+    if (hn.hits.length === 0) {
+      items.push({
+        source: "hn",
+        kind: "community",
+        name: "Hacker News",
+        url: "https://news.ycombinator.com",
+        description: hn.emptyReason ?? "No results.",
+        meta: { emptyReason: hn.emptyReason },
+      });
+    }
+    for (const hit of hn.hits) {
+      items.push({
+        source: "hn",
+        kind: hit.askHn ? "opportunity" : "community",
+        name: hit.title || "Hacker News",
+        url: hit.url,
+        description: hit.askHn ? "Ask HN thread" : "Discussion",
+        meta: { points: hit.points, comments: hit.comments, askHn: hit.askHn, postedAt: hit.createdAtMs },
+      });
+    }
   }
 
   const directories = await checkDirectories().catch((err: unknown) => {
@@ -135,14 +150,84 @@ export async function runScan(): Promise<ScanReport> {
   });
   if (directories) {
     for (const dir of directories) {
+      const copy = await draftForDirectory({ name: dir.name, note: dir.note }).catch((err: unknown) => {
+        report.errors.push(`directory-copy:${dir.name}:${String(err)}`);
+        return null;
+      });
       items.push({
         source: "directory",
         kind: "community",
         name: dir.name,
         url: dir.url,
         description: `${dir.note} Submit: ${dir.submitUrl}`,
-        meta: { submitUrl: dir.submitUrl, pricing: dir.pricing, up: dir.up, status: dir.status },
-        rejectionReason: dir.up ? null : `Page check failed${dir.status ? ` (HTTP ${dir.status})` : ""}.`,
+        meta: {
+          submitUrl: dir.submitUrl,
+          pricing: dir.pricing,
+          state: dir.state,
+          status: dir.status,
+          copy,
+        },
+        rejectionReason:
+          dir.state === "dead"
+            ? `Dead${dir.status ? ` (HTTP ${dir.status})` : ": connection failed"}.`
+            : null,
+      });
+    }
+  }
+
+  const weekAgoIso = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const usedHashtags = await hashtagsUsedSince(weekAgoIso).catch(() => [] as string[]);
+  const instagram = await scanInstagram(usedHashtags).catch((err: unknown) => {
+    report.instagram = "failed";
+    report.errors.push(`instagram:${String(err)}`);
+    captureRouteError("channel_scan_instagram", {}, err);
+    return null;
+  });
+  if (instagram && !instagram.configured) report.instagram = "not_configured";
+  if (instagram && instagram.configured) {
+    report.errors.push(...instagram.errors);
+    report.instagramRemaining = instagram.remaining;
+    let igDrafts = 0;
+    for (const post of instagram.media) {
+      const relevance = await scoreRelevance({ name: `#${post.hashtag}`, description: post.caption }).catch(
+        () => null,
+      );
+      const score = scoreInstagramPost({
+        now,
+        postedAt: post.timestampMs,
+        likeCount: post.likeCount,
+        commentCount: post.commentCount,
+        caption: post.caption,
+        relevance: relevance?.score ?? null,
+      });
+      const drafts =
+        !score.rejected && igDrafts < DRAFT_LIMIT
+          ? await draftForInstagram({ caption: post.caption, hashtag: post.hashtag }).catch((err: unknown) => {
+              report.errors.push(`ig-draft:${post.id}:${String(err)}`);
+              return null;
+            })
+          : null;
+      if (!score.rejected && igDrafts < DRAFT_LIMIT) igDrafts += 1;
+      items.push({
+        source: "instagram",
+        kind: "opportunity",
+        name: `#${post.hashtag}`,
+        url: post.permalink,
+        description: post.caption,
+        scoreActivity: score.activity,
+        scoreRelevance: score.relevance,
+        scorePromotion: score.promotionFit,
+        scoreTotal: score.total,
+        relevanceReason: relevance?.reason ?? null,
+        rejectionReason: score.rejectionReason,
+        meta: {
+          hashtag: post.hashtag,
+          likeCount: post.likeCount,
+          commentCount: post.commentCount,
+          postedAt: post.timestampMs,
+          comment: drafts?.comment ?? "",
+          dm: drafts?.dm ?? "",
+        },
       });
     }
   }

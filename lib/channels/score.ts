@@ -141,6 +141,64 @@ export function isOpportunity(postedAt: number, now: number): boolean {
   return age >= 0 && age < OPPORTUNITY_MAX_AGE_HOURS * 60 * 60 * 1000;
 }
 
+const SELLER_SIGNALS = [/\bshop\b/i, /link in bio/i, /new product/i, /handmade/i, /\betsy\b/i, /\bstore\b/i];
+
+export const IG_STALE_HOURS = 72;
+export const IG_PASSIVE_DAYS = 14;
+export const IG_WEEKLY_HASHTAG_LIMIT = 30;
+
+export function sellerSignalCount(caption: string): number {
+  return SELLER_SIGNALS.filter((p) => p.test(caption)).length;
+}
+
+export function scoreInstagramPost(input: {
+  now: number;
+  postedAt: number;
+  likeCount: number;
+  commentCount: number;
+  caption: string;
+  relevance: number | null;
+}): ScoreBreakdown {
+  const ageHours = (input.now - input.postedAt) / (60 * 60 * 1000);
+  if (ageHours > IG_STALE_HOURS) {
+    return {
+      activity: 0,
+      relevance: input.relevance,
+      promotionFit: 0,
+      audience: 0,
+      total: null,
+      rejected: true,
+      rejectionReason: "Post is older than 72 hours.",
+      allowedFormat: null,
+      selfPromoBanned: false,
+      postsLast7d: 0,
+      lastPostAgeDays: ageHours / 24,
+    };
+  }
+  const engagement = Math.min(40, Math.round(Math.log10(1 + input.likeCount + input.commentCount * 3) * 12));
+  const signals = Math.min(30, sellerSignalCount(input.caption) * 10);
+  const relevance = input.relevance === null ? null : Math.max(0, Math.min(30, Math.round(input.relevance)));
+  const total = relevance === null ? null : Math.min(100, engagement + signals + relevance);
+  return {
+    activity: engagement,
+    relevance,
+    promotionFit: signals,
+    audience: 0,
+    total,
+    rejected: total !== null && total < SCORE_THRESHOLD,
+    rejectionReason: total !== null && total < SCORE_THRESHOLD ? `Score ${total} is below ${SCORE_THRESHOLD}.` : null,
+    allowedFormat: null,
+    selfPromoBanned: false,
+    postsLast7d: 0,
+    lastPostAgeDays: ageHours / 24,
+  };
+}
+
+export function isPassiveAccount(lastPostAt: number | null, now: number): boolean {
+  if (lastPostAt === null) return true;
+  return now - lastPostAt > IG_PASSIVE_DAYS * 24 * 60 * 60 * 1000;
+}
+
 export function spamWarning(lastPostedAt: number | null, now: number): boolean {
   if (lastPostedAt === null) return false;
   return now - lastPostedAt < SPAM_WINDOW_DAYS * DAY_MS;
