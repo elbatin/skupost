@@ -207,7 +207,7 @@ export async function scanReddit(fetchImpl: FetchLike = fetch): Promise<RedditSc
   try {
     accessToken = await client.token();
   } catch (err) {
-    return { configured: true, subreddits: [], opportunities: [], errors: [String(err)] };
+    return { configured: true, blocked: false, subreddits: [], opportunities: [], errors: [String(err)] };
   }
 
   const seen = new Set<string>();
