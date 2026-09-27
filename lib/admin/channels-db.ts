@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { spamWarning, SPAM_WINDOW_DAYS } from "@/lib/channels/score";
 
-export type ChannelSource = "reddit" | "hn" | "directory" | "instagram";
+export type ChannelSource = "reddit" | "hn" | "directory" | "instagram" | "seed" | "bluesky";
 export type ChannelKind = "community" | "opportunity";
 export type ChannelState = "new" | "posted" | "skipped";
 

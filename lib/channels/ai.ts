@@ -65,6 +65,31 @@ export async function scoreRelevance(input: {
 
 const DRAFT_RULES = `Write a post for a seller audience. Plain language, no hype, no emoji, no fake statistics. Never use the words "revolutionary" or "game-changer". Reply with JSON only: {"title": string, "body": string}.`;
 
+export async function draftForSeed(input: {
+  name: string;
+  promo: "allowed" | "feedback-thread-only" | "no-promo";
+  allowedThread: string | null;
+  note: string;
+}): Promise<Draft | null> {
+  const stance =
+    input.promo === "no-promo"
+      ? "This community bans promotion. Write a post that starts a genuine question or discussion a seller would want to answer. Do not mention Skupost at all unless the framing is 'only if someone asks', and even then keep it to one sentence at the end marked as optional."
+      : input.promo === "feedback-thread-only"
+        ? `Promotion is only allowed inside "${input.allowedThread ?? "the feedback thread"}". Write the post for that thread.`
+        : "Promotion is allowed. Still lead with the useful part.";
+  try {
+    const result = await complete({
+      system: DRAFT_RULES,
+      user: `${stance}\nCommunity: ${input.name}\nNotes: ${input.note}\n${SKUPOST_FACTS}`,
+      maxOutputTokens: 500,
+    });
+    return cleanDraft(parseJson(result.text));
+  } catch (err) {
+    if (err instanceof ProviderError && err.code === "not_configured") return null;
+    throw err;
+  }
+}
+
 export async function draftForChannel(input: {
   name: string;
   rulesText: string;
@@ -172,6 +197,43 @@ export async function draftForInstagram(input: { caption: string; hashtag: strin
     const dm = String(parsed?.dm ?? "").trim();
     if (!comment || !dm) return null;
     return { comment, dm };
+  } catch (err) {
+    if (err instanceof ProviderError && err.code === "not_configured") return null;
+    throw err;
+  }
+}
+
+export type IgHashtagPack = {
+  hashtag: string;
+  url: string;
+  comments: [string, string, string];
+  dm: string;
+  reelIdea: string;
+  reelCaption: string;
+};
+
+export async function draftHashtagPack(hashtag: string): Promise<IgHashtagPack | null> {
+  try {
+    const result = await complete({
+      system: `Reply with JSON only: {"comments": [string, string, string], "dm": string, "reelIdea": string, "reelCaption": string}. The three comments are distinct observations a seller could leave on a post under this hashtag. Each names something specific about the product or photo, none is an advertisement, none mentions Skupost. "dm" is one short paragraph. "reelIdea" is one Reel concept for the @skupost account built around this hashtag, and "reelCaption" is its caption. ${SKUPOST_BRIEF} ${SKUPOST_FACTS}`,
+      user: `Hashtag: #${hashtag}`,
+      maxOutputTokens: 600,
+    });
+    const parsed = parseJson(result.text);
+    const comments = Array.isArray(parsed?.comments) ? parsed.comments.map((c) => String(c).trim()) : [];
+    if (comments.length < 3 || comments.some((c) => !c)) return null;
+    const dm = String(parsed?.dm ?? "").trim();
+    const reelIdea = String(parsed?.reelIdea ?? "").trim();
+    const reelCaption = String(parsed?.reelCaption ?? "").trim();
+    if (!dm || !reelIdea || !reelCaption) return null;
+    return {
+      hashtag,
+      url: `https://www.instagram.com/explore/tags/${hashtag}/`,
+      comments: [comments[0], comments[1], comments[2]],
+      dm,
+      reelIdea,
+      reelCaption,
+    };
   } catch (err) {
     if (err instanceof ProviderError && err.code === "not_configured") return null;
     throw err;

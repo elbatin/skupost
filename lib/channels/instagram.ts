@@ -2,6 +2,8 @@ import { IG_WEEKLY_HASHTAG_LIMIT } from "@/lib/channels/score";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 
+export { IG_PUBLIC_HASHTAGS } from "@/lib/channels/hashtags";
+
 export const IG_HASHTAGS = [
   "shopifyseller",
   "smallbusinessowner",

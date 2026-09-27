@@ -1,15 +1,17 @@
 import { captureRouteError } from "@/lib/sentry";
 import { upsertChannels, type ChannelUpsert } from "@/lib/admin/channels-db";
-import { draftForChannel, draftForDirectory, draftForOpportunity, draftShowHn, scoreRelevance } from "@/lib/channels/ai";
+import { draftForChannel, draftForDirectory, draftForOpportunity, draftForSeed, draftHashtagPack, draftShowHn, scoreRelevance } from "@/lib/channels/ai";
+import { scanBluesky } from "@/lib/channels/bluesky";
 import { checkDirectories } from "@/lib/channels/directories";
-import { scanInstagram } from "@/lib/channels/instagram";
-import { scanReddit } from "@/lib/channels/reddit";
+import { IG_PUBLIC_HASHTAGS, scanInstagram } from "@/lib/channels/instagram";
+import { scanReddit, scanRedditPublic } from "@/lib/channels/reddit";
+import { SEED_CHANNELS, promoToRules } from "@/lib/channels/seed";
 import { isOpportunity, scoreChannel, scoreInstagramPost } from "@/lib/channels/score";
 import { hashtagsUsedSince } from "@/lib/admin/channels-db";
 import { draftForInstagram } from "@/lib/channels/ai";
 
 export type ScanReport = {
-  reddit: "ok" | "not_configured" | "failed";
+  reddit: "ok" | "not_configured" | "blocked" | "failed";
   hn: "off";
   directories: "ok" | "failed";
   instagram: "ok" | "not_configured" | "failed";
@@ -20,6 +22,13 @@ export type ScanReport = {
 
 const RELEVANCE_LIMIT = 15;
 const DRAFT_LIMIT = 12;
+const DRAFT_BATCH = 4;
+
+async function inBatches<T>(items: T[], size: number, run: (item: T) => Promise<void>): Promise<void> {
+  for (let i = 0; i < items.length; i += size) {
+    await Promise.all(items.slice(i, i + size).map((item) => run(item)));
+  }
+}
 
 export async function runScan(): Promise<ScanReport> {
   const report: ScanReport = {
@@ -41,8 +50,20 @@ export async function runScan(): Promise<ScanReport> {
     return null;
   });
 
-  if (reddit && !reddit.configured) report.reddit = "not_configured";
-  if (reddit && reddit.configured) {
+  if (reddit && !reddit.configured && !reddit.blocked) {
+    const seedNames = SEED_CHANNELS.filter((c) => c.platform === "reddit").map((c) => c.name.replace(/^r\//, ""));
+    const pub = await scanRedditPublic(seedNames).catch((err: unknown) => {
+      report.errors.push(`reddit-public:${String(err)}`);
+      return null;
+    });
+    if (pub?.blocked) report.reddit = "blocked";
+    if (pub) {
+      report.errors.push(...pub.errors);
+      reddit.subreddits = pub.subreddits;
+      reddit.opportunities = pub.opportunities;
+    }
+  }
+  if (reddit && (reddit.configured || reddit.subreddits.length > 0)) {
     report.errors.push(...reddit.errors);
     if (reddit.errors.length > 0) {
       captureRouteError("channel_scan_reddit_partial", { errors: reddit.errors.slice(0, 5) });
@@ -218,6 +239,104 @@ export async function runScan(): Promise<ScanReport> {
         },
       });
     }
+  }
+
+  const liveByName = new Map((reddit?.subreddits ?? []).map((s) => [s.name.toLowerCase(), s]));
+  const seedItems: ChannelUpsert[] = SEED_CHANNELS.map((channel) => {
+    const live = channel.platform === "reddit" ? liveByName.get(channel.name.replace(/^r\//, "").toLowerCase()) : undefined;
+    const rulesText = live?.rulesText || promoToRules(channel);
+    const score = scoreChannel({
+      now,
+      subscriberCount: live?.subscribers || channel.audience,
+      recentPostTimes: live?.recentPostTimes ?? [],
+      rulesText,
+      relevance: null,
+      activityUnknown: !live,
+    });
+    return {
+      source: "seed" as const,
+      kind: "community" as const,
+      name: channel.name,
+      url: channel.url,
+      subscribers: live?.subscribers || channel.audience,
+      description: channel.note,
+      rulesText,
+      scoreActivity: score.activity,
+      scorePromotion: score.promotionFit,
+      scoreAudience: score.audience,
+      scoreTotal: score.total,
+      allowedFormat: channel.allowedThread ?? score.allowedFormat,
+      selfPromoBanned: channel.promo === "no-promo" || score.selfPromoBanned,
+      rejectionReason: score.rejectionReason,
+      meta: { platform: channel.platform, promo: channel.promo, postsLast7d: score.postsLast7d },
+    };
+  });
+
+  await inBatches(seedItems, DRAFT_BATCH, async (item) => {
+    const channel = SEED_CHANNELS.find((c) => c.url === item.url);
+    if (!channel) return;
+    item.draft = await draftForSeed({
+      name: channel.name,
+      promo: channel.promo,
+      allowedThread: channel.allowedThread,
+      note: channel.note,
+    }).catch((err: unknown) => {
+      report.errors.push(`seed-draft:${channel.name}:${String(err)}`);
+      return null;
+    });
+  });
+  items.push(...seedItems);
+
+  const bluesky = await scanBluesky().catch((err: unknown) => {
+    report.errors.push(`bluesky:${String(err)}`);
+    captureRouteError("channel_scan_bluesky", {}, err);
+    return null;
+  });
+  if (bluesky) {
+    report.errors.push(...bluesky.errors);
+    const bskyItems: ChannelUpsert[] = bluesky.posts.map((post) => ({
+      source: "bluesky" as const,
+      kind: "opportunity" as const,
+      name: post.author ? `@${post.author}` : "Bluesky",
+      url: post.url,
+      description: post.text,
+      meta: { query: post.query, postedAt: post.createdAtMs },
+    }));
+    await inBatches(bskyItems.slice(0, DRAFT_LIMIT), DRAFT_BATCH, async (item) => {
+      const relevance = await scoreRelevance({ name: item.name, description: item.description ?? "" }).catch(() => null);
+      item.scoreRelevance = relevance?.score ?? null;
+      item.relevanceReason = relevance?.reason ?? null;
+      item.rejectionReason = relevance && relevance.score < 10 ? "Low relevance to online sellers." : null;
+      item.draft = await draftForOpportunity({
+        title: item.name,
+        body: item.description ?? "",
+        subreddit: "bluesky",
+      }).catch((err: unknown) => {
+        report.errors.push(`bsky-draft:${item.url}:${String(err)}`);
+        return null;
+      });
+    });
+    items.push(...bskyItems);
+  }
+
+  if (report.instagram === "not_configured") {
+    const packs: ChannelUpsert[] = IG_PUBLIC_HASHTAGS.map((tag) => ({
+      source: "instagram" as const,
+      kind: "opportunity" as const,
+      name: `#${tag}`,
+      url: `https://www.instagram.com/explore/tags/${tag}/`,
+      description: "Public hashtag. No scraping, drafts only.",
+      meta: { hashtag: tag, public: true },
+    }));
+    await inBatches(packs, DRAFT_BATCH, async (item) => {
+      const tag = String((item.meta as { hashtag?: string }).hashtag ?? "");
+      const pack = await draftHashtagPack(tag).catch((err: unknown) => {
+        report.errors.push(`ig-pack:${tag}:${String(err)}`);
+        return null;
+      });
+      if (pack) item.meta = { ...(item.meta as object), pack };
+    });
+    items.push(...packs);
   }
 
   const worthDrafting = items
