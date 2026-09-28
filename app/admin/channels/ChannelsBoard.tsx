@@ -16,17 +16,27 @@ const TABS = [
 
 export type TabId = (typeof TABS)[number]["id"];
 
+function seeded(channel: ChannelRecord): boolean {
+  return Boolean((channel.meta as { seeded?: boolean }).seeded);
+}
+
+function bluesky(channel: ChannelRecord): boolean {
+  return Boolean((channel.meta as { bluesky?: boolean }).bluesky);
+}
+
 function inTab(channel: ChannelRecord, tab: TabId): boolean {
   if (channel.source === "hn") return false;
   if (tab === "posted") return channel.status === "posted";
   if (channel.status === "posted") return false;
-  if (tab === "opportunities") return channel.kind === "opportunity" && channel.source !== "instagram";
-  if (tab === "directories") return channel.source === "directory";
+  if (tab === "opportunities") {
+    return (channel.kind === "opportunity" && channel.source !== "instagram") || bluesky(channel);
+  }
+  if (tab === "directories") return channel.source === "directory" && !bluesky(channel);
   if (tab === "eliminated") return Boolean(channel.rejectionReason) && channel.kind === "community";
   if (tab === "instagram") return channel.source === "instagram" && !channel.rejectionReason;
   return (
     channel.kind === "community" &&
-    (channel.source === "reddit" || channel.source === "seed") &&
+    (channel.source === "reddit" || seeded(channel)) &&
     !channel.rejectionReason
   );
 }

@@ -29,7 +29,7 @@ export const OPPORTUNITY_QUERIES = [
 
 const PUBLIC_USER_AGENT = "skupost-channel-finder/1.0 (+https://www.skupost.com)";
 const PUBLIC_INTERVAL_MS = 2_000;
-const PUBLIC_REQUEST_CAP = 40;
+const PUBLIC_REQUEST_CAP = 20;
 
 export type RedditPost = {
   id: string;
@@ -169,7 +169,7 @@ export async function scanRedditPublic(
 
   const weekAgo = Date.now() / 1000 - 7 * 24 * 60 * 60;
   const seenPosts = new Set<string>();
-  for (const query of OPPORTUNITY_QUERIES) {
+  for (const query of OPPORTUNITY_QUERIES.slice(0, 3)) {
     try {
       const payload = await get(
         `https://www.reddit.com/search.json?q=${encodeURIComponent(query)}&sort=new&t=week&limit=25`,

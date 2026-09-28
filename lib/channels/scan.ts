@@ -23,6 +23,14 @@ export type ScanReport = {
 const RELEVANCE_LIMIT = 15;
 const DRAFT_LIMIT = 12;
 const DRAFT_BATCH = 4;
+const AI_CALL_BUDGET = 12;
+let aiCallsLeft = AI_CALL_BUDGET;
+
+function withinAiBudget(): boolean {
+  if (aiCallsLeft <= 0) return false;
+  aiCallsLeft -= 1;
+  return true;
+}
 
 async function inBatches<T>(items: T[], size: number, run: (item: T) => Promise<void>): Promise<void> {
   for (let i = 0; i < items.length; i += size) {
@@ -42,6 +50,7 @@ export async function runScan(): Promise<ScanReport> {
   };
   const items: ChannelUpsert[] = [];
   const now = Date.now();
+  aiCallsLeft = AI_CALL_BUDGET;
 
   const reddit = await scanReddit().catch((err: unknown) => {
     report.reddit = "failed";
@@ -51,7 +60,9 @@ export async function runScan(): Promise<ScanReport> {
   });
 
   if (reddit && !reddit.configured && !reddit.blocked) {
-    const seedNames = SEED_CHANNELS.filter((c) => c.platform === "reddit").map((c) => c.name.replace(/^r\//, ""));
+    const seedNames = SEED_CHANNELS.filter((c) => c.platform === "reddit")
+      .slice(0, 6)
+      .map((c) => c.name.replace(/^r\//, ""));
     const pub = await scanRedditPublic(seedNames).catch((err: unknown) => {
       report.errors.push(`reddit-public:${String(err)}`);
       return null;
@@ -72,7 +83,7 @@ export async function runScan(): Promise<ScanReport> {
     let relevanceCalls = 0;
     for (const sub of reddit.subreddits) {
       let relevance: { score: number; reason: string } | null = null;
-      if (relevanceCalls < RELEVANCE_LIMIT) {
+      if (relevanceCalls < RELEVANCE_LIMIT && withinAiBudget()) {
         relevanceCalls += 1;
         relevance = await scoreRelevance({ name: sub.name, description: sub.description }).catch((err: unknown) => {
           report.errors.push(`relevance:${sub.name}:${String(err)}`);
@@ -111,7 +122,7 @@ export async function runScan(): Promise<ScanReport> {
     for (const post of reddit.opportunities) {
       if (!isOpportunity(post.createdUtcMs, now)) continue;
       const draft =
-        drafts < DRAFT_LIMIT
+        drafts < DRAFT_LIMIT && withinAiBudget()
           ? await draftForOpportunity({ title: post.title, body: post.selftext, subreddit: post.subreddit }).catch(
               (err: unknown) => {
                 report.errors.push(`draft:${post.id}:${String(err)}`);
@@ -140,10 +151,12 @@ export async function runScan(): Promise<ScanReport> {
   });
   if (directories) {
     for (const dir of directories) {
-      const copy = await draftForDirectory({ name: dir.name, note: dir.note }).catch((err: unknown) => {
-        report.errors.push(`directory-copy:${dir.name}:${String(err)}`);
-        return null;
-      });
+      const copy = withinAiBudget()
+        ? await draftForDirectory({ name: dir.name, note: dir.note }).catch((err: unknown) => {
+            report.errors.push(`directory-copy:${dir.name}:${String(err)}`);
+            return null;
+          })
+        : null;
       items.push({
         source: "directory",
         kind: "community",
@@ -164,10 +177,12 @@ export async function runScan(): Promise<ScanReport> {
       });
     }
 
-    const showHn = await draftShowHn().catch((err: unknown) => {
-      report.errors.push(`show-hn:${String(err)}`);
-      return null;
-    });
+    const showHn = withinAiBudget()
+      ? await draftShowHn().catch((err: unknown) => {
+          report.errors.push(`show-hn:${String(err)}`);
+          return null;
+        })
+      : null;
     items.push({
       source: "directory",
       kind: "community",
@@ -198,9 +213,9 @@ export async function runScan(): Promise<ScanReport> {
     report.instagramRemaining = instagram.remaining;
     let igDrafts = 0;
     for (const post of instagram.media) {
-      const relevance = await scoreRelevance({ name: `#${post.hashtag}`, description: post.caption }).catch(
-        () => null,
-      );
+      const relevance = withinAiBudget()
+        ? await scoreRelevance({ name: `#${post.hashtag}`, description: post.caption }).catch(() => null)
+        : null;
       const score = scoreInstagramPost({
         now,
         postedAt: post.timestampMs,
@@ -210,7 +225,7 @@ export async function runScan(): Promise<ScanReport> {
         relevance: relevance?.score ?? null,
       });
       const drafts =
-        !score.rejected && igDrafts < DRAFT_LIMIT
+        !score.rejected && igDrafts < DRAFT_LIMIT && withinAiBudget()
           ? await draftForInstagram({ caption: post.caption, hashtag: post.hashtag }).catch((err: unknown) => {
               report.errors.push(`ig-draft:${post.id}:${String(err)}`);
               return null;
@@ -254,7 +269,7 @@ export async function runScan(): Promise<ScanReport> {
       activityUnknown: !live,
     });
     return {
-      source: "seed" as const,
+      source: "reddit" as const,
       kind: "community" as const,
       name: channel.name,
       url: channel.url,
@@ -268,13 +283,13 @@ export async function runScan(): Promise<ScanReport> {
       allowedFormat: channel.allowedThread ?? score.allowedFormat,
       selfPromoBanned: channel.promo === "no-promo" || score.selfPromoBanned,
       rejectionReason: score.rejectionReason,
-      meta: { platform: channel.platform, promo: channel.promo, postsLast7d: score.postsLast7d },
+      meta: { seeded: true, platform: channel.platform, promo: channel.promo, postsLast7d: score.postsLast7d },
     };
   });
 
   await inBatches(seedItems, DRAFT_BATCH, async (item) => {
     const channel = SEED_CHANNELS.find((c) => c.url === item.url);
-    if (!channel) return;
+    if (!channel || !withinAiBudget()) return;
     item.draft = await draftForSeed({
       name: channel.name,
       promo: channel.promo,
@@ -295,26 +310,29 @@ export async function runScan(): Promise<ScanReport> {
   if (bluesky) {
     report.errors.push(...bluesky.errors);
     const bskyItems: ChannelUpsert[] = bluesky.posts.map((post) => ({
-      source: "bluesky" as const,
+      source: "directory" as const,
       kind: "opportunity" as const,
       name: post.author ? `@${post.author}` : "Bluesky",
       url: post.url,
       description: post.text,
-      meta: { query: post.query, postedAt: post.createdAtMs },
+      meta: { bluesky: true, query: post.query, postedAt: post.createdAtMs },
     }));
     await inBatches(bskyItems.slice(0, DRAFT_LIMIT), DRAFT_BATCH, async (item) => {
+      if (!withinAiBudget()) return;
       const relevance = await scoreRelevance({ name: item.name, description: item.description ?? "" }).catch(() => null);
       item.scoreRelevance = relevance?.score ?? null;
       item.relevanceReason = relevance?.reason ?? null;
       item.rejectionReason = relevance && relevance.score < 10 ? "Low relevance to online sellers." : null;
-      item.draft = await draftForOpportunity({
-        title: item.name,
-        body: item.description ?? "",
-        subreddit: "bluesky",
-      }).catch((err: unknown) => {
-        report.errors.push(`bsky-draft:${item.url}:${String(err)}`);
-        return null;
-      });
+      item.draft = withinAiBudget()
+        ? await draftForOpportunity({
+            title: item.name,
+            body: item.description ?? "",
+            subreddit: "bluesky",
+          }).catch((err: unknown) => {
+            report.errors.push(`bsky-draft:${item.url}:${String(err)}`);
+            return null;
+          })
+        : null;
     });
     items.push(...bskyItems);
   }
@@ -330,6 +348,7 @@ export async function runScan(): Promise<ScanReport> {
     }));
     await inBatches(packs, DRAFT_BATCH, async (item) => {
       const tag = String((item.meta as { hashtag?: string }).hashtag ?? "");
+      if (!withinAiBudget()) return;
       const pack = await draftHashtagPack(tag).catch((err: unknown) => {
         report.errors.push(`ig-pack:${tag}:${String(err)}`);
         return null;
@@ -343,6 +362,7 @@ export async function runScan(): Promise<ScanReport> {
     .filter((item) => item.kind === "community" && item.source === "reddit" && !item.rejectionReason)
     .slice(0, DRAFT_LIMIT);
   for (const item of worthDrafting) {
+    if (!withinAiBudget()) break;
     const draft = await draftForChannel({
       name: item.name,
       rulesText: item.rulesText ?? "",
