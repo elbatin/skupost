@@ -1,0 +1,39 @@
+Skupost is a web app for ecommerce sellers.
+
+Paste a public product page URL. Skupost extracts the product name, description, price, and brand, then writes a week of social posts in English.
+
+Output is text only. Skupost does not generate images or video.
+
+Each generation includes:
+- 3 Reels
+- 1 carousel (5–7 slides)
+- 5 Stories
+- 2 captions (Instagram and TikTok)
+- 2 ads
+
+Plans:
+- Starter: $23.20 your first month, then $29/month, for 30 generations each period
+- Pro: $63.20 first month, then $79/month, for 150 generations each period
+- Code LAUNCH20 applies to the first invoice only
+- Signed-in accounts: 3 free generations before a paid plan
+- Unsigned demo: 1 generation per network in 24 hours on the landing page
+
+Pricing: https://www.skupost.com/pricing
+Site: https://www.skupost.com
+
+FAQ
+
+Q: How does Skupost generate posts?
+A: You paste a public product page URL. Skupost reads the name, description, price, and brand, then writes text posts: 3 Reels, 1 carousel (5–7 slides), 5 Stories, 2 captions, and 2 ads.
+
+Q: Does it create images or video?
+A: No. Skupost writes text only. It does not generate images or video.
+
+Q: How much does it cost?
+A: Starter is $23.20 your first month, then $29/month, for 30 generations each period. Pro is $63.20 first month, then $79/month, for 150 generations each period. Code LAUNCH20 applies to the first invoice only. Signed-in accounts also have 3 free generations before a paid plan.
+
+Q: Can I try it without signing up?
+A: Yes. The landing page runs one unsigned demo per network in 24 hours. Sign up to see all 13 posts and keep generating.
+
+Q: What platforms does it write for?
+A: Each generation includes Reels, carousel slides, Stories, Instagram and TikTok captions, and ad copy.
